@@ -124,9 +124,11 @@ Objetos: 0 Clint, 1 Annie, 2 mira do Clint, 3 mira da Annie (conferidos contra c
 As coordenadas são do **cenário**: na fase do bar a tela estava deslocada 128 px; no chefe, 0 px. O endereço da câmera ainda não foi identificado (a IA só precisa de posições relativas; a câmera afeta apenas o desenho sobre a tela).
 Demais objetos (8 a 63): inimigos, balas, explosões e avisos dividem os mesmos índices.
 - Categoria em `$7E1002 + 4*i`: bit 3 ligado = bala, explosão ou aviso (`0F`, `1E`, `1F`); desligado = candidato a inimigo (`04`, `07`, `24`, `34`).
-- Contador em `$7E1402 + 4*i`: `0` ou `FFFF` = entrada morta ou não atingível. Parece ser pontos de vida, o que **não foi confirmado**.
+- Contador de animação em `$7E1402 + 4*i`: `0` ou `FFFF` = entrada morta ou inativa. **Não são pontos de vida** (alterna a cada quadro).
 - Regra usada: categoria sem o bit 3 **e** contador válido. A regra é empírica.
 - Limitações conhecidas: explosões da morte de um chefe aparecem como inimigos; a posição registrada pode ficar alguns pixels deslocada do centro do sprite; balas ainda não são lidas (Fase 5).
+
+Placar: 24 bits em `$7E1FD0` (Clint) e `$7E1FD4` (Annie), guardado dividido por 10. É o sinal de acerto usado pela IA.
 
 ## 7. O que já está comprovado e o que depende de experimento
 - **Comprovado (por documentação):** existência do NCI e do `READ_CORE_MEMORY`; existência do Network RetroPad por usuário; mapeamento padrão Y/B/X; ViGEm encerrado.

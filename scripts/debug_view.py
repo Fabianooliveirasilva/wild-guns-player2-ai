@@ -45,7 +45,7 @@ def main() -> None:
         for enemy in state.enemies:
             x, y = enemy.position.x * SCALE, enemy.position.y * SCALE
             canvas.create_rectangle(x - 10, y - 10, x + 10, y + 10, outline="green")
-            canvas.create_text(x, y - 18, text=f"{enemy.slot}:{enemy.hp}", fill="green")
+            canvas.create_text(x, y - 18, text=str(enemy.slot), fill="green")
         root.after(50, draw)
 
     draw()

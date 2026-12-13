@@ -1,6 +1,11 @@
 # Changelog
 
-## [Não lançado] — Fase 2 (parcial)
+## [Não lançado] — Fase 3
+### Adicionado
+- Agente de combate (`src/agents/annie/combat.py`) e `scripts/run_annie.py`.
+- Leitura do placar, usado como sinal de acerto.
+
+## Fase 2
 ### Adicionado
 - Busca de endereços na RAM (`scripts/ram_search.py`).
 - Leitura do estado do jogo (`StateReader`, `GameState`) e mapa de memória em `profiles/wild_guns/`.

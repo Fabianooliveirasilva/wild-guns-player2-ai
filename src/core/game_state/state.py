@@ -19,14 +19,13 @@ class PlayerState:
     crosshair: Position | None = None
     lives: int | None = None
     bombs: int | None = None
+    score: int | None = None
 
 
 @dataclass(frozen=True)
 class Enemy:
     slot: int
     position: Position
-    # Hit-point-like counter from RAM; its exact meaning is not confirmed.
-    hp: int
 
 
 @dataclass(frozen=True)

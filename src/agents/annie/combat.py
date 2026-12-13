@@ -1,0 +1,119 @@
+"""Annie's combat rules: pick a target, move the crosshair to it, shoot.
+
+While SHOOT is held the D-pad moves only the crosshair; when it is released
+the D-pad also walks Annie, so the agent alternates between both modes.
+Jumping and dodging need threat detection and are left for Phase 5.
+"""
+
+from __future__ import annotations
+
+from controllers.input_mapping.snes import Action
+from core.game_state.state import Enemy, GameState, Position
+
+AIM_DEADZONE = 6  # pixels
+MAX_TARGET_DX = 256  # one screen; the camera position is unknown
+# Releasing and re-pressing SHOOT quickly throws the lasso, so keep it held
+# for a moment after the last target disappears.
+SHOOT_HOLD = 0.4  # seconds
+# Some objects store their base (feet) instead of their centre, so while the
+# score does not rise the aim moves up, one step at a time.
+AIM_HEIGHTS = (0, -16, -32)
+TRY_HEIGHT_FOR = 0.6  # seconds
+GIVE_UP_AFTER = 2.0  # seconds on target with no points: probably not an enemy
+IGNORE_FOR = 4.0
+MIN_SPACING = 56  # pixels between Annie and Clint
+STUCK_AFTER = 0.5  # seconds walking without moving: screen edge
+
+
+class CombatAgent:
+    def __init__(self) -> None:
+        self.target: Enemy | None = None
+        self._score = 0
+        self._on_target_since: float | None = None
+        self._ignored: dict[int, float] = {}
+        self._last_target_time = float("-inf")
+        self._walk_side = 0
+        self._walk_x: int | None = None
+        self._walk_since = 0.0
+
+    def decide(self, state: GameState, now: float) -> set[Action]:
+        if not state.is_valid:
+            self.target = None
+            return set()
+        self.target = self._select_target(state, now)
+        if self.target:
+            self._last_target_time = now
+            self._walk_side = 0
+            point = self._aim_point(self.target, now)
+            return {Action.SHOOT} | aim(state.annie.crosshair, point)
+        if now - self._last_target_time < SHOOT_HOLD:
+            return {Action.SHOOT}
+        return self._keep_spacing(state, now)
+
+    def _select_target(self, state: GameState, now: float) -> Enemy | None:
+        candidates = {
+            enemy.slot: enemy
+            for enemy in state.enemies
+            if abs(enemy.position.x - state.annie.body.x) < MAX_TARGET_DX
+            and self._ignored.get(enemy.slot, 0) <= now
+        }
+        previous = self.target
+        current = candidates.get(previous.slot) if previous else None
+        if current is None:
+            self._on_target_since = None
+            self._score = state.annie.score or 0
+            crosshair = state.annie.crosshair
+            return min(
+                candidates.values(),
+                key=lambda e: distance(crosshair, e.position),
+                default=None,
+            )
+        # Keep the same target, but give up if shooting it earns nothing.
+        # The timer starts when the crosshair first reaches it.
+        score = state.annie.score or 0
+        if score > self._score:
+            self._on_target_since = None
+        elif self._on_target_since is None:
+            if not aim(state.annie.crosshair, current.position):
+                self._on_target_since = now
+        elif now - self._on_target_since > GIVE_UP_AFTER:
+            self._ignored[current.slot] = now + IGNORE_FOR
+            self.target = None
+            return self._select_target(state, now)
+        self._score = score
+        return current
+
+    def _aim_point(self, target: Enemy, now: float) -> Position:
+        waited = 0 if self._on_target_since is None else now - self._on_target_since
+        step = min(int(waited / TRY_HEIGHT_FOR), len(AIM_HEIGHTS) - 1)
+        return Position(target.position.x, max(target.position.y + AIM_HEIGHTS[step], 0))
+
+    def _keep_spacing(self, state: GameState, now: float) -> set[Action]:
+        """Step away from Clint so the two do not stand on top of each other."""
+        annie, clint = state.annie.body, state.clint.body
+        if clint is None or abs(annie.x - clint.x) >= MIN_SPACING:
+            self._walk_side = 0
+            return set()
+        if not self._walk_side:
+            self._walk_side = 1 if annie.x >= clint.x else -1
+            self._walk_x, self._walk_since = annie.x, now
+        elif annie.x != self._walk_x:
+            self._walk_x, self._walk_since = annie.x, now
+        elif now - self._walk_since > STUCK_AFTER:
+            self._walk_side = -self._walk_side
+            self._walk_since = now
+        return {Action.RIGHT if self._walk_side > 0 else Action.LEFT}
+
+
+def aim(crosshair: Position, target: Position) -> set[Action]:
+    """Directions that bring the crosshair closer; empty when on target."""
+    actions = set()
+    if abs(target.x - crosshair.x) > AIM_DEADZONE:
+        actions.add(Action.RIGHT if target.x > crosshair.x else Action.LEFT)
+    if abs(target.y - crosshair.y) > AIM_DEADZONE:
+        actions.add(Action.DOWN if target.y > crosshair.y else Action.UP)
+    return actions
+
+
+def distance(a: Position, b: Position) -> int:
+    return abs(a.x - b.x) + abs(a.y - b.y)

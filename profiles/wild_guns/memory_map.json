@@ -2,15 +2,16 @@
   "game": "Wild Guns (USA)",
   "crc32": "85d8d14",
   "block_start": "0x1000",
-  "block_length": "0xfb8",
+  "block_length": "0xfd8",
   "x_table": "0x1600",
   "y_table": "0x1700",
   "slot_size": 4,
   "category_table": "0x1002",
   "effect_category_bit": "0x08",
-  "hp_table": "0x1402",
+  "animation_table": "0x1402",
   "object_slots": [8, 63],
   "slots": {"clint": 0, "annie": 1, "clint_crosshair": 2, "annie_crosshair": 3},
   "bombs": {"clint": "0x1fa0", "annie": "0x1fa4"},
+  "score": {"clint": "0x1fd0", "annie": "0x1fd4"},
   "lives": {"clint": "0x1fb2", "annie": "0x1fb6"}
 }

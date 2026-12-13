@@ -48,17 +48,19 @@ class RemotePad:
     def held(self) -> frozenset[Button]:
         return frozenset(self._held)
 
-    def set_buttons(self, buttons: set[Button]) -> None:
+    def set_buttons(self, buttons: set[Button]) -> int:
         """Make exactly `buttons` held, sending only the differences.
 
         Releases go first (directions before Y, so the character does not walk
         while still aiming); presses go in id order (Y before directions).
         """
+        sent = len(self._held ^ buttons)
         for button in sorted(self._held - buttons, reverse=True):
             self._send(encode(button, False))
         for button in sorted(buttons - self._held):
             self._send(encode(button, True))
         self._held = set(buttons)
+        return sent
 
     def release_all(self) -> None:
         self._held.clear()

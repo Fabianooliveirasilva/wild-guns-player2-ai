@@ -16,7 +16,7 @@ DEFAULT_PROFILE = (
 MAX_X = 2047
 MAX_Y = 255
 MAX_COUNT = 99
-INACTIVE_HP = (0, 0xFFFF)
+INACTIVE_COUNTER = (0, 0xFFFF)  # animation counter of free or dead objects
 
 
 class StateReader:
@@ -29,12 +29,13 @@ class StateReader:
         self._y_table = int(data["y_table"], 16)
         self._slot_size = data["slot_size"]
         self._slots = data["slots"]
-        self._hp_table = int(data["hp_table"], 16)
+        self._animation_table = int(data["animation_table"], 16)
         first, last = data["object_slots"]
         self._object_slots = range(first, last + 1)
         self._category_table = int(data["category_table"], 16)
         self._effect_bit = int(data["effect_category_bit"], 16)
         self._bombs = {k: int(v, 16) for k, v in data["bombs"].items()}
+        self._score = {k: int(v, 16) for k, v in data["score"].items()}
         self._lives = {k: int(v, 16) for k, v in data["lives"].items()}
 
     def read(self) -> GameState:
@@ -57,11 +58,11 @@ class StateReader:
             category = block[self._category_table + slot * self._slot_size - self._start]
             if category & self._effect_bit:  # bullets, explosions, warnings
                 continue
-            offset = self._hp_table + slot * self._slot_size - self._start
-            hp = int.from_bytes(block[offset : offset + 2], "little")
+            offset = self._animation_table + slot * self._slot_size - self._start
+            counter = int.from_bytes(block[offset : offset + 2], "little")
             position = self._position(block, slot)
-            if hp not in INACTIVE_HP and position is not None:
-                enemies.append(Enemy(slot, position, hp))
+            if counter not in INACTIVE_COUNTER and position is not None:
+                enemies.append(Enemy(slot, position))
         return tuple(enemies)
 
     def _player(self, block: bytes, name: str) -> PlayerState:
@@ -70,6 +71,7 @@ class StateReader:
             crosshair=self._position(block, self._slots[f"{name}_crosshair"]),
             lives=self._count(block, self._lives[name]),
             bombs=self._count(block, self._bombs[name]),
+            score=self._read_score(block, self._score[name]),
         )
 
     def _position(self, block: bytes, slot: int) -> Position | None:
@@ -83,6 +85,11 @@ class StateReader:
         # Each slot is [fraction, pixel low, pixel high, unused].
         offset = table + slot * self._slot_size + 1 - self._start
         return int.from_bytes(block[offset : offset + 2], "little")
+
+    def _read_score(self, block: bytes, address: int) -> int:
+        # 24-bit value holding the score divided by 10.
+        offset = address - self._start
+        return int.from_bytes(block[offset : offset + 3], "little") * 10
 
     def _count(self, block: bytes, address: int) -> int | None:
         value = block[address - self._start]

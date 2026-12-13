@@ -3,7 +3,7 @@ import pytest
 from core.game_state.state import GameState, Position
 from perception.reader import StateReader
 
-START, LENGTH = 0x1000, 0xFB8
+START, LENGTH = 0x1000, 0xFD8
 X, Y, HP = 0x1600 - START, 0x1700 - START, 0x1402 - START
 CATEGORY = 0x1002 - START
 
@@ -51,6 +51,12 @@ def test_parses_players_and_crosshairs():
     assert state.is_valid
 
 
+def test_score_is_stored_divided_by_ten():
+    block = bytearray(make_block(FRAME))
+    block[0x1FD4 - START : 0x1FD7 - START] = (16758).to_bytes(3, "little")
+    assert StateReader(FakeNci(bytes(block))).read().annie.score == 167580
+
+
 def test_scrolled_stage_uses_16_bit_x():
     state = StateReader(FakeNci(make_block([(0, 0), (245, 180), (0, 0), (379, 98)]))).read()
     assert state.annie.crosshair == Position(379, 98)
@@ -81,9 +87,9 @@ def test_enemies_are_live_non_effect_objects():
         put(block, HP + 4 * slot, hp)
         block[CATEGORY + 4 * slot] = category
     enemies = StateReader(FakeNci(bytes(block))).read().enemies
-    assert [(e.slot, e.position, e.hp) for e in enemies] == [
-        (8, Position(210, 96), 2),
-        (19, Position(275, 96), 1),
+    assert [(e.slot, e.position) for e in enemies] == [
+        (8, Position(210, 96)),
+        (19, Position(275, 96)),
     ]
 
 

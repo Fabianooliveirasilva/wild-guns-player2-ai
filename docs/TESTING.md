@@ -37,3 +37,14 @@ Observações:
 | Inimigos (regra categoria + contador) | ⚠️ parcial: detecta inimigos comuns, drones e o núcleo de chefe; **falso positivo** em explosões de chefe. Taxa de acerto ainda não medida em amostra independente de fase comum | 2026-12-13 |
 | Projéteis | ⏳ Fase 5 | |
 | Janela de depuração (`scripts/debug_view.py`) | ⏳ conferência visual pendente | |
+
+## Fase 3 — primeiro agente de combate
+Ferramenta: `scripts/run_annie.py`, com os cheats de invencibilidade ligados.
+
+| Critério | Resultado | Data |
+|---|---|---|
+| Identifica alvos, mira e atira | ✅ placar da Annie subiu: +2440 (30 s), +3760 (60 s), +3390 (60 s); fases diferentes, não comparáveis entre si | 2026-12-13 |
+| Frequência de decisão | ✅ 60/s | 2026-12-13 |
+| Movimentação / reposicionamento | ⏳ coberto por teste unitário; conferência visual pendente | |
+| Sem comportamento repetitivo | ⏳ conferência visual pendente | |
+| Salto | ⏳ adiado para a Fase 5 (depende da detecção de projéteis) | |
