@@ -110,6 +110,10 @@ integrations/retroarch ──► perception ──► core/game_state ──► 
 | R5 | Sem Windows para testes | Código só com biblioteca padrão; validação no Windows feita pelo usuário com roteiro |
 | R6 | Mecânicas de esquiva/laço não confirmadas | Testar no jogo e documentar antes de usar na IA |
 
+## 6.1. Resultados dos experimentos (Fase 1)
+- **R1 resolvido:** o formato do pacote foi confirmado no código-fonte da v1.22.2 (`struct remote_message`, 20 bytes; o P2 usa a porta 55401) e validado no jogo. O RetroArch aplica **um pacote por quadro por jogador**, então só as mudanças de botão são enviadas.
+- **R2 confirmado:** `READ_CORE_MEMORY` falha ("no memory map defined"). O `READ_CORE_RAM` funciona e lê os 128 KiB de WRAM (deslocamento 0 = $7E:0000) em cerca de 1 quadro.
+
 ## 7. O que já está comprovado e o que depende de experimento
 - **Comprovado (por documentação):** existência do NCI e do `READ_CORE_MEMORY`; existência do Network RetroPad por usuário; mapeamento padrão Y/B/X; ViGEm encerrado.
 - **Depende de experimento:** formato do pacote do Network RetroPad; mapa de memória do Snes9x; endereços de RAM do Wild Guns; esquiva e laço; latência.
