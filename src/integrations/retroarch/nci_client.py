@@ -38,9 +38,15 @@ class NciClient:
     def status(self) -> str | None:
         return self.command("GET_STATUS")
 
-    def read_memory(self, address: int, length: int) -> bytes | None:
-        reply = self.command(f"READ_CORE_MEMORY {address:x} {length}")
-        return parse_read_memory(reply, address)
+    def read_ram(self, offset: int, length: int) -> bytes | None:
+        """Read SNES work RAM (offset 0 = $7E:0000, up to 128 KiB).
+
+        READ_CORE_RAM is used because Snes9x does not expose the memory map
+        READ_CORE_MEMORY needs ("no memory map defined", tested with 1.22.2).
+        RetroArch answers once per frame, so each call takes about one frame.
+        """
+        reply = self.command(f"READ_CORE_RAM {offset:x} {length}")
+        return parse_read_ram(reply, offset)
 
     def close(self) -> None:
         self._sock.close()
@@ -57,15 +63,15 @@ class NciClient:
             self._sock.settimeout(self._timeout)
 
 
-def parse_read_memory(reply: str | None, address: int) -> bytes | None:
-    """Parse 'READ_CORE_MEMORY <addr> <hex bytes...>' or its '-1 <error>' form."""
+def parse_read_ram(reply: str | None, offset: int) -> bytes | None:
+    """Parse 'READ_CORE_RAM <offset> <hex bytes...>' or its '-1' error form."""
     if reply is None:
         return None
     parts = reply.split()
-    if len(parts) < 3 or parts[0] != "READ_CORE_MEMORY":
+    if len(parts) < 3 or parts[0] != "READ_CORE_RAM":
         log.warning("Unexpected reply: %r", reply)
         return None
-    if int(parts[1], 16) != address:
+    if int(parts[1], 16) != offset:
         log.warning("Reply for another address: %r", reply)
         return None
     if parts[2] == "-1":
