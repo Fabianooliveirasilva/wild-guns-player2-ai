@@ -48,3 +48,4 @@ Ferramenta: `scripts/run_annie.py`, com os cheats de invencibilidade ligados.
 | Movimentação / reposicionamento | ⏳ coberto por teste unitário; conferência visual pendente | |
 | Sem comportamento repetitivo | ⏳ conferência visual pendente | |
 | Salto | ⏳ adiado para a Fase 5 (depende da detecção de projéteis) | |
+| Sub-chefe (fase da ponte metálica) | ✅ derrotado; Annie +2030 e Clint +70 no trecho final. Exigiu ler a partir do objeto 4 (o sub-chefe usa o objeto 7). Ela ainda mira nos pés dele | 2026-12-13 |

@@ -37,13 +37,22 @@ def test_ignores_enemy_off_screen():
     assert agent.target is None
 
 
-def test_gives_up_on_target_that_earns_nothing():
+def test_switches_from_target_that_earns_nothing():
+    agent = CombatAgent()
+    frame = state([(10, 100, 100), (11, 200, 100)])
+    agent.decide(frame, 0)
+    agent.decide(frame, 0.1)
+    agent.decide(frame, 0.2 + GIVE_UP_AFTER)
+    assert agent.target.slot == 11
+
+
+def test_keeps_the_only_target_instead_of_standing_idle():
     agent = CombatAgent()
     frame = state([(10, 100, 100)])
     agent.decide(frame, 0)
     agent.decide(frame, 0.1)
     agent.decide(frame, 0.2 + GIVE_UP_AFTER)
-    assert agent.target is None
+    assert agent.target.slot == 10
 
 
 def test_points_reset_the_give_up_timer():

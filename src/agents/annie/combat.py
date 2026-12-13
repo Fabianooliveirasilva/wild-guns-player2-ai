@@ -51,12 +51,18 @@ class CombatAgent:
         return self._keep_spacing(state, now)
 
     def _select_target(self, state: GameState, now: float) -> Enemy | None:
-        candidates = {
+        on_screen = {
             enemy.slot: enemy
             for enemy in state.enemies
             if abs(enemy.position.x - state.annie.body.x) < MAX_TARGET_DX
-            and self._ignored.get(enemy.slot, 0) <= now
         }
+        # Given-up targets are only a last resort: a boss can be invulnerable
+        # for a while, and standing idle is worse than trying again.
+        candidates = {
+            slot: enemy
+            for slot, enemy in on_screen.items()
+            if self._ignored.get(slot, 0) <= now
+        } or on_screen
         previous = self.target
         current = candidates.get(previous.slot) if previous else None
         if current is None:
@@ -79,6 +85,7 @@ class CombatAgent:
         elif now - self._on_target_since > GIVE_UP_AFTER:
             self._ignored[current.slot] = now + IGNORE_FOR
             self.target = None
+            self._on_target_since = None
             return self._select_target(state, now)
         self._score = score
         return current

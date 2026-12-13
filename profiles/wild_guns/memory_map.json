@@ -9,7 +9,7 @@
   "category_table": "0x1002",
   "effect_category_bit": "0x08",
   "animation_table": "0x1402",
-  "object_slots": [8, 63],
+  "object_slots": [4, 63],
   "slots": {"clint": 0, "annie": 1, "clint_crosshair": 2, "annie_crosshair": 3},
   "bombs": {"clint": "0x1fa0", "annie": "0x1fa4"},
   "score": {"clint": "0x1fd0", "annie": "0x1fd4"},

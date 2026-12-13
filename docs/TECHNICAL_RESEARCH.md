@@ -122,7 +122,7 @@ integrations/retroarch ──► perception ──► core/game_state ──► 
 Tabela de objetos: X em `$7E1600 + 4*i`, Y em `$7E1700 + 4*i`; cada entrada é [fração, pixel baixo, pixel alto, não usado].
 Objetos: 0 Clint, 1 Annie, 2 mira do Clint, 3 mira da Annie (conferidos contra capturas de tela).
 As coordenadas são do **cenário**: na fase do bar a tela estava deslocada 128 px; no chefe, 0 px. O endereço da câmera ainda não foi identificado (a IA só precisa de posições relativas; a câmera afeta apenas o desenho sobre a tela).
-Demais objetos (8 a 63): inimigos, balas, explosões e avisos dividem os mesmos índices.
+Demais objetos (4 a 63; um sub-chefe foi visto no objeto 7): inimigos, balas, explosões e avisos dividem os mesmos índices.
 - Categoria em `$7E1002 + 4*i`: bit 3 ligado = bala, explosão ou aviso (`0F`, `1E`, `1F`); desligado = candidato a inimigo (`04`, `07`, `24`, `34`).
 - Contador de animação em `$7E1402 + 4*i`: `0` ou `FFFF` = entrada morta ou inativa. **Não são pontos de vida** (alterna a cada quadro).
 - Regra usada: categoria sem o bit 3 **e** contador válido. A regra é empírica.
