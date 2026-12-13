@@ -1,0 +1,69 @@
+"""Turn Wild Guns RAM into a GameState (addresses: profiles/wild_guns)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from core.game_state.state import GameState, PlayerState, Position
+from integrations.retroarch.nci_client import NciClient
+
+DEFAULT_PROFILE = (
+    Path(__file__).resolve().parents[2] / "profiles" / "wild_guns" / "memory_map.json"
+)
+
+# Values outside these ranges mean the block is not a stage in progress.
+MAX_X = 2047
+MAX_Y = 255
+MAX_COUNT = 99
+
+
+class StateReader:
+    def __init__(self, nci: NciClient, profile: Path = DEFAULT_PROFILE) -> None:
+        self._nci = nci
+        data = json.loads(profile.read_text(encoding="utf-8"))
+        self._start = int(data["block_start"], 16)
+        self._length = int(data["block_length"], 16)
+        self._x_table = int(data["x_table"], 16)
+        self._y_table = int(data["y_table"], 16)
+        self._slot_size = data["slot_size"]
+        self._slots = data["slots"]
+        self._bombs = {k: int(v, 16) for k, v in data["bombs"].items()}
+        self._lives = {k: int(v, 16) for k, v in data["lives"].items()}
+
+    def read(self) -> GameState:
+        """One RAM read (about one frame), so all values are consistent."""
+        block = self._nci.read_ram(self._start, self._length)
+        if block is None or len(block) != self._length:
+            return GameState()
+        return self.parse(block)
+
+    def parse(self, block: bytes) -> GameState:
+        return GameState(
+            clint=self._player(block, "clint"),
+            annie=self._player(block, "annie"),
+        )
+
+    def _player(self, block: bytes, name: str) -> PlayerState:
+        return PlayerState(
+            body=self._position(block, self._slots[name]),
+            crosshair=self._position(block, self._slots[f"{name}_crosshair"]),
+            lives=self._count(block, self._lives[name]),
+            bombs=self._count(block, self._bombs[name]),
+        )
+
+    def _position(self, block: bytes, slot: int) -> Position | None:
+        x = self._coordinate(block, self._x_table, slot)
+        y = self._coordinate(block, self._y_table, slot)
+        if (x == 0 and y == 0) or x > MAX_X or y > MAX_Y:
+            return None
+        return Position(x, y)
+
+    def _coordinate(self, block: bytes, table: int, slot: int) -> int:
+        # Each slot is [fraction, pixel low, pixel high, unused].
+        offset = table + slot * self._slot_size + 1 - self._start
+        return int.from_bytes(block[offset : offset + 2], "little")
+
+    def _count(self, block: bytes, address: int) -> int | None:
+        value = block[address - self._start]
+        return value if value <= MAX_COUNT else None

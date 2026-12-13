@@ -27,3 +27,12 @@ Observações:
 - Testes feitos com os cheats P1/P2 Invincibility ligados (só para não precisar reiniciar o jogo).
 - A leitura de RAM leva cerca de 1 quadro, porque o RetroArch processa comandos uma vez por quadro.
 - Na primeira execução a Annie não reagiu; depois que o jogo foi reiniciado, reagiu. Hipótese: o jogo não estava numa fase com o P2 ativo. **Lembrete para o uso:** iniciar a IA só com a fase em andamento.
+
+## Fase 2 — validação (parcial)
+| Critério | Resultado | Data |
+|---|---|---|
+| Posições de Clint, Annie e miras iguais à tela | ✅ 4/4 em quadro pausado (chefe) | 2026-12-13 |
+| Leituras válidas ao vivo | ✅ 300/300, 16,7 ms cada | 2026-12-13 |
+| Vidas e bombas | ✅ conferidas com o HUD | 2026-12-13 |
+| Inimigos e projéteis | ⏳ pendente (precisa de fase com inimigos comuns) | |
+| Janela de depuração (`scripts/debug_view.py`) | ⏳ conferência visual pendente | |

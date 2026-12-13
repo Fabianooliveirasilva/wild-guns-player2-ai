@@ -1,0 +1,31 @@
+"""Structured view of a match. None means unknown: never guess a value."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Position:
+    """World coordinates in pixels (screen = world - camera scroll)."""
+
+    x: int
+    y: int
+
+
+@dataclass(frozen=True)
+class PlayerState:
+    body: Position | None = None
+    crosshair: Position | None = None
+    lives: int | None = None
+    bombs: int | None = None
+
+
+@dataclass(frozen=True)
+class GameState:
+    clint: PlayerState = PlayerState()
+    annie: PlayerState = PlayerState()
+
+    @property
+    def is_valid(self) -> bool:
+        return self.annie.body is not None and self.annie.crosshair is not None

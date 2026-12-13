@@ -118,6 +118,12 @@ integrations/retroarch ──► perception ──► core/game_state ──► 
 
 - **Endereços de RAM** (vindos do cheat oficial `Wild Guns (USA).cht` e confirmados pela leitura no jogo): invencibilidade P1/P2 `$7E1C80`/`$7E1C84`, bombas `$7E1FA0`/`$7E1FA4`, vidas `$7E1FB2`/`$7E1FB6`.
 
+## 6.2. Mapa de memória (Fase 2)
+Tabela de objetos: X em `$7E1600 + 4*i`, Y em `$7E1700 + 4*i`; cada entrada é [fração, pixel baixo, pixel alto, não usado].
+Objetos: 0 Clint, 1 Annie, 2 mira do Clint, 3 mira da Annie (conferidos contra capturas de tela).
+As coordenadas são do **cenário**: na fase do bar a tela estava deslocada 128 px; no chefe, 0 px. O endereço da câmera ainda não foi identificado (a IA só precisa de posições relativas; a câmera afeta apenas o desenho sobre a tela).
+Inimigos e projéteis: os objetos de índice 4 em diante mudam durante o jogo, mas **ainda não se sabe distinguir o tipo** de cada um.
+
 ## 7. O que já está comprovado e o que depende de experimento
 - **Comprovado (por documentação):** existência do NCI e do `READ_CORE_MEMORY`; existência do Network RetroPad por usuário; mapeamento padrão Y/B/X; ViGEm encerrado.
 - **Depende de experimento:** formato do pacote do Network RetroPad; mapa de memória do Snes9x; endereços de RAM do Wild Guns; esquiva e laço; latência.
