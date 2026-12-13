@@ -56,8 +56,10 @@ Fontes: https://docs.nefarius.at/projects/ViGEm/End-of-Life/ · https://github.c
 | D-pad sem Y | Personagem anda para os lados | ✅ (guias) |
 | B | Pular | ✅ |
 | X | Bomba | ✅ |
-| Laço | Toques seguidos em Y, segundo um guia | 🔬 |
-| Esquiva/rolamento, pulo duplo | Nenhuma fonte confiável encontrada | 🔬 testar no jogo |
+| Laço | Toques rápidos em Y (6 toques de ~50 ms) | ✅ testado no jogo |
+| Movimento especial no ar | Segundo B durante o pulo; com direção segurada, vai para aquele lado. Provável esquiva/rolamento | ✅ testado no jogo (efeito exato a detalhar) |
+| ← ou ↓ + B a partir do chão | Pulo normal; nenhum efeito especial | ✅ testado no jogo |
+| A | Nenhum efeito observado | ✅ testado no jogo |
 
 - Os botões podem ser remapeados em Options; a IA vai assumir o mapeamento padrão e validá-lo.
 - **Consequência para a IA:** mirar e andar disputam o mesmo D-pad. O agente precisa alternar entre os modos "atirando/mirando" e "movendo/esquivando". É a principal restrição do comportamento.
@@ -113,6 +115,8 @@ integrations/retroarch ──► perception ──► core/game_state ──► 
 ## 6.1. Resultados dos experimentos (Fase 1)
 - **R1 resolvido:** o formato do pacote foi confirmado no código-fonte da v1.22.2 (`struct remote_message`, 20 bytes; o P2 usa a porta 55401) e validado no jogo. O RetroArch aplica **um pacote por quadro por jogador**, então só as mudanças de botão são enviadas.
 - **R2 confirmado:** `READ_CORE_MEMORY` falha ("no memory map defined"). O `READ_CORE_RAM` funciona e lê os 128 KiB de WRAM (deslocamento 0 = $7E:0000) em cerca de 1 quadro.
+
+- **Endereços de RAM** (vindos do cheat oficial `Wild Guns (USA).cht` e confirmados pela leitura no jogo): invencibilidade P1/P2 `$7E1C80`/`$7E1C84`, bombas `$7E1FA0`/`$7E1FA4`, vidas `$7E1FB2`/`$7E1FB6`.
 
 ## 7. O que já está comprovado e o que depende de experimento
 - **Comprovado (por documentação):** existência do NCI e do `READ_CORE_MEMORY`; existência do Network RetroPad por usuário; mapeamento padrão Y/B/X; ViGEm encerrado.

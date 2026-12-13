@@ -19,9 +19,11 @@ Ferramenta: `scripts/manual_p2_test.py`.
 | `READ_CORE_MEMORY` | ❌ "no memory map defined" (o Snes9x não expõe mapa) | 2026-12-13 |
 | Annie responde a andar, atirar, mirar e pular | ✅ confirmado visualmente pelo usuário | 2026-12-13 |
 | Clint continua sob controle humano | ✅ | 2026-12-13 |
-| Interrupção imediata (Ctrl+C / `release_all`) | ⏳ pendente | |
+| Interrupção imediata (`release_all` com o pacote de limpeza) | ✅ a Annie para com um único pacote | 2026-12-13 |
+| Mecânicas (pulo, segundo B no ar, laço, botão A) | ✅ ver TECHNICAL_RESEARCH, seção 3 | 2026-12-13 |
 | Windows | ⏳ pendente (validação pelo usuário) | |
 
 Observações:
+- Testes feitos com os cheats P1/P2 Invincibility ligados (só para não precisar reiniciar o jogo).
 - A leitura de RAM leva cerca de 1 quadro, porque o RetroArch processa comandos uma vez por quadro.
 - Na primeira execução a Annie não reagiu; depois que o jogo foi reiniciado, reagiu. Hipótese: o jogo não estava numa fase com o P2 ativo. **Lembrete para o uso:** iniciar a IA só com a fase em andamento.
