@@ -42,6 +42,10 @@ def main() -> None:
             if player.crosshair:
                 x, y = player.crosshair.x * SCALE, player.crosshair.y * SCALE
                 canvas.create_oval(x - 16, y - 16, x + 16, y + 16, outline=color, width=2)
+        for enemy in state.enemies:
+            x, y = enemy.position.x * SCALE, enemy.position.y * SCALE
+            canvas.create_rectangle(x - 10, y - 10, x + 10, y + 10, outline="green")
+            canvas.create_text(x, y - 18, text=f"{enemy.slot}:{enemy.hp}", fill="green")
         root.after(50, draw)
 
     draw()

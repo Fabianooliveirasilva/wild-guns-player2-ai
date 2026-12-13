@@ -5,6 +5,7 @@
 - Busca de endereços na RAM (`scripts/ram_search.py`).
 - Leitura do estado do jogo (`StateReader`, `GameState`) e mapa de memória em `profiles/wild_guns/`.
 - Janela de depuração (`scripts/debug_view.py`).
+- Leitura de inimigos (empírica; ver limitações em `docs/TECHNICAL_RESEARCH.md`).
 
 ## Fase 1
 ### Adicionado

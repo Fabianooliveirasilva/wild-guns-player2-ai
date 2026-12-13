@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from core.game_state.state import GameState, PlayerState, Position
+from core.game_state.state import Enemy, GameState, PlayerState, Position
 from integrations.retroarch.nci_client import NciClient
 
 DEFAULT_PROFILE = (
@@ -16,6 +16,7 @@ DEFAULT_PROFILE = (
 MAX_X = 2047
 MAX_Y = 255
 MAX_COUNT = 99
+INACTIVE_HP = (0, 0xFFFF)
 
 
 class StateReader:
@@ -28,6 +29,11 @@ class StateReader:
         self._y_table = int(data["y_table"], 16)
         self._slot_size = data["slot_size"]
         self._slots = data["slots"]
+        self._hp_table = int(data["hp_table"], 16)
+        first, last = data["object_slots"]
+        self._object_slots = range(first, last + 1)
+        self._category_table = int(data["category_table"], 16)
+        self._effect_bit = int(data["effect_category_bit"], 16)
         self._bombs = {k: int(v, 16) for k, v in data["bombs"].items()}
         self._lives = {k: int(v, 16) for k, v in data["lives"].items()}
 
@@ -42,7 +48,21 @@ class StateReader:
         return GameState(
             clint=self._player(block, "clint"),
             annie=self._player(block, "annie"),
+            enemies=self._enemies(block),
         )
+
+    def _enemies(self, block: bytes) -> tuple[Enemy, ...]:
+        enemies = []
+        for slot in self._object_slots:
+            category = block[self._category_table + slot * self._slot_size - self._start]
+            if category & self._effect_bit:  # bullets, explosions, warnings
+                continue
+            offset = self._hp_table + slot * self._slot_size - self._start
+            hp = int.from_bytes(block[offset : offset + 2], "little")
+            position = self._position(block, slot)
+            if hp not in INACTIVE_HP and position is not None:
+                enemies.append(Enemy(slot, position, hp))
+        return tuple(enemies)
 
     def _player(self, block: bytes, name: str) -> PlayerState:
         return PlayerState(

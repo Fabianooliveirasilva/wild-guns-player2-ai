@@ -22,9 +22,18 @@ class PlayerState:
 
 
 @dataclass(frozen=True)
+class Enemy:
+    slot: int
+    position: Position
+    # Hit-point-like counter from RAM; its exact meaning is not confirmed.
+    hp: int
+
+
+@dataclass(frozen=True)
 class GameState:
     clint: PlayerState = PlayerState()
     annie: PlayerState = PlayerState()
+    enemies: tuple[Enemy, ...] = ()
 
     @property
     def is_valid(self) -> bool:

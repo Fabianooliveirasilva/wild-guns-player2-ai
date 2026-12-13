@@ -3,7 +3,9 @@ import pytest
 from core.game_state.state import GameState, Position
 from perception.reader import StateReader
 
-START, LENGTH = 0x1600, 0x9B8
+START, LENGTH = 0x1000, 0xFB8
+X, Y, HP = 0x1600 - START, 0x1700 - START, 0x1402 - START
+CATEGORY = 0x1002 - START
 
 
 class FakeNci:
@@ -15,12 +17,22 @@ class FakeNci:
         return self.data
 
 
+def put(block, offset, value):
+    block[offset : offset + 2] = value.to_bytes(2, "little")
+
+
+def set_position(block, slot, x, y):
+    put(block, X + 4 * slot + 1, x)
+    put(block, Y + 4 * slot + 1, y)
+
+
 def make_block(positions, lives=(2, 2), bombs=(3, 3)) -> bytes:
     """Values captured from a real frame checked against a screenshot."""
     block = bytearray(LENGTH)
+    for slot in range(64):
+        put(block, HP + 4 * slot, 0xFFFF)
     for slot, (x, y) in enumerate(positions):
-        block[4 * slot + 1 : 4 * slot + 3] = x.to_bytes(2, "little")
-        block[0x100 + 4 * slot + 1 : 0x100 + 4 * slot + 3] = y.to_bytes(2, "little")
+        set_position(block, slot, x, y)
     block[0x1FA0 - START], block[0x1FA4 - START] = bombs
     block[0x1FB2 - START], block[0x1FB6 - START] = lives
     return bytes(block)
@@ -50,6 +62,29 @@ def test_bad_or_empty_reads_are_unknown(data):
     state = StateReader(FakeNci(data)).read()
     assert not state.is_valid
     assert state.annie.body is None
+
+
+def test_enemies_are_live_non_effect_objects():
+    block = bytearray(make_block(FRAME))
+    objects = [
+        # slot, x, hp, category
+        (8, 210, 2, 0x24),  # drone
+        (13, 234, 0xFFFF, 0x07),  # free entry
+        (15, 90, 0, 0x04),  # stale dead enemy
+        (19, 275, 1, 0x07),  # robot
+        (30, 100, 2, 0x1F),  # effect
+        (32, 120, 4, 0x1E),  # projectile
+        (40, 60, 1, 0x0F),  # effect
+    ]
+    for slot, x, hp, category in objects:
+        set_position(block, slot, x, 96)
+        put(block, HP + 4 * slot, hp)
+        block[CATEGORY + 4 * slot] = category
+    enemies = StateReader(FakeNci(bytes(block))).read().enemies
+    assert [(e.slot, e.position, e.hp) for e in enemies] == [
+        (8, Position(210, 96), 2),
+        (19, Position(275, 96), 1),
+    ]
 
 
 def test_default_state_is_unknown():

@@ -34,5 +34,6 @@ Observações:
 | Posições de Clint, Annie e miras iguais à tela | ✅ 4/4 em quadro pausado (chefe) | 2026-12-13 |
 | Leituras válidas ao vivo | ✅ 300/300, 16,7 ms cada | 2026-12-13 |
 | Vidas e bombas | ✅ conferidas com o HUD | 2026-12-13 |
-| Inimigos e projéteis | ⏳ pendente (precisa de fase com inimigos comuns) | |
+| Inimigos (regra categoria + contador) | ⚠️ parcial: detecta inimigos comuns, drones e o núcleo de chefe; **falso positivo** em explosões de chefe. Taxa de acerto ainda não medida em amostra independente de fase comum | 2026-12-13 |
+| Projéteis | ⏳ Fase 5 | |
 | Janela de depuração (`scripts/debug_view.py`) | ⏳ conferência visual pendente | |
