@@ -1,0 +1,16 @@
+# ROMs, saves and proprietary files must never be committed
+*.sfc
+*.smc
+*.zip
+*.7z
+*.srm
+*.state*
+
+# Local machine configuration
+config/local.json
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
