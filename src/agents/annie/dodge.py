@@ -1,14 +1,10 @@
-"""Predict where enemy attacks will arrive and get out of the way.
+"""Predict where enemy attacks will arrive and roll out of the way.
 
-Measured in the game: bullets fly in a straight line and reach the player's
-plane about CHEST_HEIGHT above her base; Annie walks ~112 px/s; a jump rises
-69 px and lasts ~0.75 s, moving faster sideways than walking. So bullets are
-dodged too (the player's advice for machine-gun fire). Bombs at her feet are
-escaped with the dodge: the escape direction plus one JUMP press, holding the
-direction (advice from the player). Cornered
-against a wall, she waits for the bomb to reach her feet and picks it up
-with two SHOOT taps, which throws it at the crosshair (player's advice). Some enemies drop from the top of the screen onto the
-player (about 0.5 s from y 17 to the floor); they are escaped by walking.
+The dodge (told by the player, measured in the game): with SHOOT held, a
+direction plus one JUMP press makes a low roll to that side (~80 px, ~0.4 s,
+invulnerable: Annie's category turns 0x1F). Without SHOOT held, JUMP is a
+tall jump with no protection. Every threat is answered with the roll,
+including knife bandits closing in.
 """
 
 from __future__ import annotations
@@ -28,13 +24,15 @@ MAX_STEP = 30  # pixels between frames; more means the slot was reused
 HAZARD_DX = 40  # a floor explosive this close must be jumped over
 HAZARD_DY = 12
 
-WALK_FOR = 0.4  # seconds of each escape walk (~45 px)
-# Dodge (player's advice): hold the direction, then press JUMP once; the
-# direction stays held all along. (start, end) in seconds when JUMP is pressed.
-DODGE_PRESSES = ((0.03, 0.11),)
-JUMP_FOR = 0.8  # seconds holding the direction while in the air
-BLOCKED_AFTER = 0.15  # seconds walking without moving: there is a wall
+# The roll: SHOOT first (so JUMP is not a plain jump), then the direction,
+# then one JUMP press. (start, end) in seconds.
+DIRECTION_FROM = 0.03
+JUMP_PRESS = (0.06, 0.14)
+ROLL_FOR = 0.55
+BLOCKED_AFTER = 0.35  # seconds without moving once the roll has started: wall
 WALL_DX = 30  # this close to a known wall there is no room to escape
+KNIFE_DX = 40  # a body closing in this near is about to strike
+KNIFE_MIN_SPEED = 20.0  # pixels/second towards her; leftovers stand still
 
 PICKUP_DX = 10  # bomb this close is under her feet
 PICKUP_TAPS = ((0.0, 0.05), (0.10, 0.15))  # SHOOT pressed during these
@@ -44,7 +42,7 @@ BOMB_THREATS = 3  # bullets arriving together that justify a bomb
 BOMB_PRESS = 0.1
 BOMB_COOLDOWN = 8.0
 
-BULLET, FLOOR, FALL = "bullet", "floor", "fall"
+BULLET, FLOOR, FALL, KNIFE = "bullet", "floor", "fall", "knife"
 Threat = tuple[float, float, str]  # seconds to arrival, x, kind
 Track = list[tuple[float, Position]]
 OPPOSITE = {Action.LEFT: Action.RIGHT, Action.RIGHT: Action.LEFT}
@@ -55,7 +53,6 @@ class Dodger:
         self._tracks: dict[int, Track] = {}
         self._start = float("-inf")
         self._duration = 0.0
-        self._jumping = False
         self._direction = Action.LEFT
         self._moved_x: int | None = None
         self._moved_at = 0.0
@@ -77,9 +74,9 @@ class Dodger:
         if elapsed < self._duration:
             if self._picking:
                 return self._pickup_buttons(elapsed)
-            if self._blocked(annie.x, now):
+            if self._blocked(annie.x, now, elapsed):
                 self._walls[self._direction] = annie.x
-                self._duration = 0.0  # pick another way out
+                self._duration = 0.0  # roll the other way
             else:
                 return self._buttons(elapsed)
         if not threats:
@@ -108,31 +105,29 @@ class Dodger:
         return {Action.SHOOT} if pressed else set()
 
     def _begin(self, threat: Threat, annie: Position, now: float) -> None:
-        _, x, kind = threat
+        _, x, _ = threat
         away = Action.LEFT if x >= annie.x else Action.RIGHT
-        cornered = self._near_wall(away, annie.x)
-        # Dodge (double jump) away from bullets and bombs, as the player
-        # advised for machine-gun fire; never jump towards an enemy falling
-        # from above: walk under and past it.
-        self._jumping = kind in (FLOOR, BULLET)
-        self._direction = OPPOSITE[away] if cornered else away
-        self._duration = JUMP_FOR if self._jumping else WALK_FOR
+        # Against a wall, roll through the threat: she is invulnerable.
+        self._direction = OPPOSITE[away] if self._near_wall(away, annie.x) else away
+        self._duration = ROLL_FOR
         self._start = self._moved_at = now
         self._moved_x = annie.x
         self._picking = False
         self.escapes += 1
 
     def _buttons(self, elapsed: float) -> set[Action]:
-        pressing = any(start <= elapsed < end for start, end in DODGE_PRESSES)
-        if self._jumping and pressing:
-            return {self._direction, Action.JUMP}
-        return {self._direction}
+        buttons = {Action.SHOOT}
+        if elapsed >= DIRECTION_FROM:
+            buttons.add(self._direction)
+        if JUMP_PRESS[0] <= elapsed < JUMP_PRESS[1]:
+            buttons.add(Action.JUMP)
+        return buttons
 
-    def _blocked(self, x: int, now: float) -> bool:
+    def _blocked(self, x: int, now: float, elapsed: float) -> bool:
         if x != self._moved_x:
             self._moved_x, self._moved_at = x, now
             return False
-        return now - self._moved_at > BLOCKED_AFTER
+        return elapsed > BLOCKED_AFTER and self._moved_at == self._start
 
     def _near_wall(self, direction: Action, x: int) -> bool:
         wall = self._walls.get(direction)
@@ -172,6 +167,8 @@ class Dodger:
                 arrival = reaches_body(tracks[body.slot], annie, FALL_DX)
             if arrival:
                 found.append((*arrival, FALL))
+            elif closing_in(tracks[body.slot], annie):
+                found.append((0.0, body.position.x, KNIFE))
         self._tracks = tracks
         for hazard in state.hazards:
             if (
@@ -193,6 +190,17 @@ class Dodger:
         if previous and not samples:
             samples = [previous[-1]]
         return samples + [(now, position)]
+
+
+def closing_in(track: Track, annie: Position) -> bool:
+    """A body near her height that is moving towards her: a knife attack."""
+    (first_time, first), (last_time, last) = track[0], track[-1]
+    age = last_time - first_time
+    gap = annie.x - last.x
+    if age < MIN_TRACK or abs(gap) > KNIFE_DX or not -12 <= annie.y - last.y <= 90:
+        return False
+    speed = (last.x - first.x) / age
+    return abs(speed) >= KNIFE_MIN_SPEED and speed * gap > 0
 
 
 def descending(track: Track) -> bool:

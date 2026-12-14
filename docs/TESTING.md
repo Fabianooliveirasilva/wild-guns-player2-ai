@@ -100,3 +100,7 @@ Os trechos de jogo são diferentes, então as linhas **não são comparáveis**.
 | Interface não bloqueia a IA | ✅ a IA roda em linha de execução própria | 2026-12-13 |
 | Uso com o jogo, cooperação e dificuldade perceptíveis | ⏳ avaliação do usuário | |
 | Windows | ⏳ pendente | |
+
+### Rolamento (substitui o pulo e o "pulo duplo")
+- As medições anteriores de golpes usaram a transição `0x1E`→`0x1F` como marcador; agora o rolamento também produz `0x1F`, então a contagem deve excluir os momentos de rolamento.
+- Testado por teste unitário; taxa ao vivo com o rolamento ⏳ pendente.

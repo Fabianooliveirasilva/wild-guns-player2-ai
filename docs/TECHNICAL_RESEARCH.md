@@ -140,6 +140,7 @@ Placar: 24 bits em `$7E1FD0` (Clint) e `$7E1FD4` (Annie), guardado dividido por 
 - Pose da Annie em `$7E1104`: `0x02` parada, `0x0A` arma levantada (atirando, ou inimigo a < 24 px sem atirar = alcance da coronhada).
 - Inimigos que caem do alto têm contador de animação `FFFF` durante a queda.
 - Dicas do jogador: coronhada com 2-3 toques em Y colada no inimigo; laço (toques rápidos) prende por alguns segundos; balas lentas podem ser abatidas e enchem a barra da arma especial; bomba no pé: esquiva dupla, ou pegar ficando em cima e 2 toques em Y (arremessa na mira).
+- **Esquiva (rolamento), dica do jogador, medida no jogo:** com Y apertado, direção + um toque em B = rolamento baixo (sobe 12 px, ~0,4 s, ~80 px para o lado), invencível (categoria da Annie vira `0x1F`). Sem Y, o B é um pulo alto (69 px) sem proteção. Por isso, `0x1F` também ocorre no rolamento, não só ao ser atingida.
 - Ainda há ataques não identificados (ver TESTING.md).
 
 ## 7. O que já está comprovado e o que depende de experimento
