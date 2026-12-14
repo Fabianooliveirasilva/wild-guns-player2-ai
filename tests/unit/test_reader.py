@@ -51,6 +51,12 @@ def test_parses_players_and_crosshairs():
     assert state.is_valid
 
 
+def test_vertically_scrolled_stage_is_valid():
+    state = StateReader(FakeNci(make_block([(55, 692), (180, 692), (60, 600), (160, 610)]))).read()
+    assert state.is_valid
+    assert state.annie.body == Position(180, 692)
+
+
 def test_score_is_stored_divided_by_ten():
     block = bytearray(make_block(FRAME))
     block[0x1FD4 - START : 0x1FD7 - START] = (16758).to_bytes(3, "little")
@@ -81,15 +87,18 @@ def test_enemies_are_live_non_effect_objects():
         (30, 100, 2, 0x1F),  # effect
         (32, 120, 4, 0x1E),  # projectile
         (40, 60, 1, 0x0F),  # effect
+        (41, 120, 0xFFFF, 0x34),  # boss dome
     ]
     for slot, x, hp, category in objects:
         set_position(block, slot, x, 96)
         put(block, HP + 4 * slot, hp)
         block[CATEGORY + 4 * slot] = category
     enemies = StateReader(FakeNci(bytes(block))).read().enemies
+    assert [e.is_boss for e in enemies] == [False, False, True]
     assert [(e.slot, e.position) for e in enemies] == [
         (8, Position(210, 96)),
         (19, Position(275, 96)),
+        (41, Position(120, 96)),
     ]
 
 

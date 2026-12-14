@@ -3,7 +3,7 @@ from controllers.input_mapping.snes import Action
 from core.game_state.state import Enemy, GameState, PlayerState, Position
 
 
-def state(enemies=(), crosshair=(100, 100), annie_x=200, clint_x=60, score=0):
+def state(enemies=(), crosshair=(100, 80), annie_x=200, clint_x=60, score=0):
     return GameState(
         clint=PlayerState(body=Position(clint_x, 180)),
         annie=PlayerState(
@@ -63,12 +63,38 @@ def test_points_reset_the_give_up_timer():
     assert agent.target.slot == 10
 
 
-def test_aims_higher_when_shots_do_no_damage():
+def test_aims_at_the_body_above_the_stored_base():
+    agent = CombatAgent()
+    actions = agent.decide(state([(10, 100, 100)], crosshair=(100, 100)), 0)
+    assert actions == {Action.SHOOT, Action.UP}
+
+
+def test_tries_another_height_while_no_points_come():
     agent = CombatAgent()
     frame = state([(10, 100, 100)])
     agent.decide(frame, 0)
     agent.decide(frame, 0.1)
     assert agent.decide(frame, 0.2 + TRY_HEIGHT_FOR) == {Action.SHOOT, Action.UP}
+
+
+def test_keeps_the_height_that_earned_points():
+    agent = CombatAgent()
+    frame = state([(10, 100, 100)])
+    agent.decide(frame, 0)
+    agent.decide(frame, 0.1)
+    agent.decide(frame, 0.2 + TRY_HEIGHT_FOR)
+    scored = state([(10, 100, 100)], crosshair=(100, 64), score=100)
+    assert agent.decide(scored, 0.3 + TRY_HEIGHT_FOR) == {Action.SHOOT}
+
+
+def test_boss_has_priority_and_is_aimed_at_its_centre():
+    agent = CombatAgent()
+    minion = Enemy(20, Position(101, 80))
+    boss = Enemy(15, Position(150, 80), is_boss=True)
+    base = state()
+    frame = GameState(clint=base.clint, annie=base.annie, enemies=(minion, boss))
+    assert agent.decide(frame, 0) == {Action.SHOOT, Action.RIGHT}
+    assert agent.target.slot == 15
 
 
 def test_keeps_shooting_briefly_to_avoid_throwing_the_lasso():

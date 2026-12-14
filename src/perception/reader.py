@@ -14,7 +14,7 @@ DEFAULT_PROFILE = (
 
 # Values outside these ranges mean the block is not a stage in progress.
 MAX_X = 2047
-MAX_Y = 255
+MAX_Y = 2047  # some stages scroll vertically (seen: 512 + screen y)
 MAX_COUNT = 99
 INACTIVE_COUNTER = (0, 0xFFFF)  # animation counter of free or dead objects
 
@@ -34,6 +34,9 @@ class StateReader:
         self._object_slots = range(first, last + 1)
         self._category_table = int(data["category_table"], 16)
         self._effect_bit = int(data["effect_category_bit"], 16)
+        # Categories that are real targets even with an inactive counter
+        # (a boss dome was seen as 0x34 with 0xFFFF).
+        self._no_animation = {int(v, 16) for v in data["no_animation_categories"]}
         self._bombs = {k: int(v, 16) for k, v in data["bombs"].items()}
         self._score = {k: int(v, 16) for k, v in data["score"].items()}
         self._lives = {k: int(v, 16) for k, v in data["lives"].items()}
@@ -61,8 +64,9 @@ class StateReader:
             offset = self._animation_table + slot * self._slot_size - self._start
             counter = int.from_bytes(block[offset : offset + 2], "little")
             position = self._position(block, slot)
-            if counter not in INACTIVE_COUNTER and position is not None:
-                enemies.append(Enemy(slot, position))
+            active = counter not in INACTIVE_COUNTER or category in self._no_animation
+            if active and position is not None:
+                enemies.append(Enemy(slot, position, category in self._no_animation))
         return tuple(enemies)
 
     def _player(self, block: bytes, name: str) -> PlayerState:

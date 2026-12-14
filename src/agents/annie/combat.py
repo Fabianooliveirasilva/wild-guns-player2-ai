@@ -15,9 +15,10 @@ MAX_TARGET_DX = 256  # one screen; the camera position is unknown
 # Releasing and re-pressing SHOOT quickly throws the lasso, so keep it held
 # for a moment after the last target disappears.
 SHOOT_HOLD = 0.4  # seconds
-# Some objects store their base (feet) instead of their centre, so while the
-# score does not rise the aim moves up, one step at a time.
-AIM_HEIGHTS = (0, -16, -32)
+# Most objects store their base (feet), some their centre, so aim at the body
+# first and try other heights while the score does not rise.
+AIM_HEIGHTS = (-20, -36, 0)
+BOSS_AIM_HEIGHTS = (0, -20, 20)  # bosses store their centre
 TRY_HEIGHT_FOR = 0.6  # seconds
 GIVE_UP_AFTER = 2.0  # seconds on target with no points: probably not an enemy
 IGNORE_FOR = 4.0
@@ -29,6 +30,7 @@ class CombatAgent:
     def __init__(self) -> None:
         self.target: Enemy | None = None
         self._score = 0
+        self._height = 0  # index in AIM_HEIGHTS; kept while it earns points
         self._on_target_since: float | None = None
         self._ignored: dict[int, float] = {}
         self._last_target_time = float("-inf")
@@ -65,8 +67,13 @@ class CombatAgent:
         } or on_screen
         previous = self.target
         current = candidates.get(previous.slot) if previous else None
+        bosses = {slot: e for slot, e in candidates.items() if e.is_boss}
+        if bosses:  # minions and orbs keep coming; the boss ends the fight
+            candidates = bosses
+            current = current if current and current.is_boss else None
         if current is None:
             self._on_target_since = None
+            self._height = 0
             self._score = state.annie.score or 0
             crosshair = state.annie.crosshair
             return min(
@@ -78,9 +85,12 @@ class CombatAgent:
         # The timer starts when the crosshair first reaches it.
         score = state.annie.score or 0
         if score > self._score:
+            if self._on_target_since is not None:  # remember what worked
+                tried = int((now - self._on_target_since) / TRY_HEIGHT_FOR)
+                self._height = (self._height + tried) % len(AIM_HEIGHTS)
             self._on_target_since = None
         elif self._on_target_since is None:
-            if not aim(state.annie.crosshair, current.position):
+            if not aim(state.annie.crosshair, self._aim_point(current, now)):
                 self._on_target_since = now
         elif now - self._on_target_since > GIVE_UP_AFTER:
             self._ignored[current.slot] = now + IGNORE_FOR
@@ -91,9 +101,14 @@ class CombatAgent:
         return current
 
     def _aim_point(self, target: Enemy, now: float) -> Position:
-        waited = 0 if self._on_target_since is None else now - self._on_target_since
-        step = min(int(waited / TRY_HEIGHT_FOR), len(AIM_HEIGHTS) - 1)
-        return Position(target.position.x, max(target.position.y + AIM_HEIGHTS[step], 0))
+        if self._on_target_since is not None:
+            waited = now - self._on_target_since
+            height = int(waited / TRY_HEIGHT_FOR)
+        else:
+            height = 0
+        heights = BOSS_AIM_HEIGHTS if target.is_boss else AIM_HEIGHTS
+        offset = heights[(self._height + height) % len(heights)]
+        return Position(target.position.x, max(target.position.y + offset, 0))
 
     def _keep_spacing(self, state: GameState, now: float) -> set[Action]:
         """Step away from Clint so the two do not stand on top of each other."""

@@ -49,3 +49,5 @@ Ferramenta: `scripts/run_annie.py`, com os cheats de invencibilidade ligados.
 | Sem comportamento repetitivo | ⏳ conferência visual pendente | |
 | Salto | ⏳ adiado para a Fase 5 (depende da detecção de projéteis) | |
 | Sub-chefe (fase da ponte metálica) | ✅ derrotado; Annie +2030 e Clint +70 no trecho final. Exigiu ler a partir do objeto 4 (o sub-chefe usa o objeto 7). Ela ainda mira nos pés dele | 2026-12-13 |
+| Chefe da cúpula roxa | ✅ derrotado com a Annie e o Clint. Exigiu: Y vertical acima de 255, categoria `0x34` com contador `FFFF`, prioridade para o chefe e mira no centro | 2026-12-13 |
+| Fase da mina de ouro | ⚠️ observado em 30 s: a mira ficou parada no topo em duas capturas, com um inimigo visível fora dela. Falta investigar | 2026-12-13 |

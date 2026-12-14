@@ -125,6 +125,8 @@ As coordenadas são do **cenário**: na fase do bar a tela estava deslocada 128 
 Demais objetos (4 a 63; um sub-chefe foi visto no objeto 7): inimigos, balas, explosões e avisos dividem os mesmos índices.
 - Categoria em `$7E1002 + 4*i`: bit 3 ligado = bala, explosão ou aviso (`0F`, `1E`, `1F`); desligado = candidato a inimigo (`04`, `07`, `24`, `34`).
 - Contador de animação em `$7E1402 + 4*i`: `0` ou `FFFF` = entrada morta ou inativa. **Não são pontos de vida** (alterna a cada quadro).
+- Categoria `0x34` (cúpula de chefe, drone grande): é alvo mesmo com contador `FFFF`, e a posição é o centro. Amostra pequena.
+- Fases com rolagem vertical: o Y passa de 255 (visto: 512 + Y da tela).
 - Regra usada: categoria sem o bit 3 **e** contador válido. A regra é empírica.
 - Limitações conhecidas: explosões da morte de um chefe aparecem como inimigos; a posição registrada pode ficar alguns pixels deslocada do centro do sprite; balas ainda não são lidas (Fase 5).
 

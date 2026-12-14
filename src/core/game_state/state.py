@@ -26,6 +26,8 @@ class PlayerState:
 class Enemy:
     slot: int
     position: Position
+    # Big targets (boss dome, large drone): position is their centre.
+    is_boss: bool = False
 
 
 @dataclass(frozen=True)
