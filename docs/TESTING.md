@@ -70,3 +70,13 @@ Ferramenta: `scripts/run_annie.py`, com os cheats de invencibilidade ligados.
 | Andar para balas, pular explosivo, aprende paredes | 2 em ~1,9 min | 1 | os 2 golpes **não foram previstos** (ataques desconhecidos) |
 
 Os trechos de jogo são diferentes, então as linhas **não são comparáveis**. Taxa de detecção ainda não medida. Bomba: só teste unitário.
+
+### Fase 5 — sessões longas (5 min, 5 min, 3 min; trechos diferentes)
+| Versão | Golpes / min de jogo | Observação |
+|---|---|---|
+| Andar/pular (base) | 12 em 3,6 min (3,3/min) | 4 golpes de inimigo caindo do alto, 2 de formação voadora |
+| + previsão de queda (só inimigos ativos) | 16 em 3,8 min (4,2/min) | fases mais difíceis; quedas com contador inativo não eram vistas |
+| + todos os objetos que caem, velocidade recente, esquiva dupla na bomba, coronhada | 6 em 2,8 min (2,1/min); 4 se descontar 2 com o jogo congelado | quedas avisadas ~0,48 s antes na reprodução das gravações |
+
+- Coronhada (tocar Y com inimigo colado): **sem efeito medido** (19 ocasiões, +10 pontos no total). Falta confirmar como ela funciona no jogo.
+- Formação voadora na altura da cabeça: sem solução.

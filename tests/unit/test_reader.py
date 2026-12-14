@@ -95,6 +95,8 @@ def test_enemies_are_live_non_effect_objects():
         block[CATEGORY + 4 * slot] = category
     enemies = StateReader(FakeNci(bytes(block))).read().enemies
     assert [e.is_boss for e in enemies] == [False, False, True]
+    bodies = StateReader(FakeNci(bytes(block))).read().bodies
+    assert [b.slot for b in bodies] == [8, 13, 15, 19]  # all but effects/boss
     assert [(e.slot, e.position) for e in enemies] == [
         (8, Position(210, 96)),
         (19, Position(275, 96)),

@@ -46,6 +46,9 @@ class GameState:
     projectiles: tuple[Projectile, ...] = ()
     # Explosives running along the floor.
     hazards: tuple[Position, ...] = ()
+    # Every non-effect object, including inactive ones (enemies falling from
+    # the top of the screen have an inactive animation counter).
+    bodies: tuple[Projectile, ...] = ()
 
     @property
     def is_valid(self) -> bool:

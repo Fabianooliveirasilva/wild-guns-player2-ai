@@ -67,6 +67,7 @@ class StateReader:
             enemies=self._enemies(block),
             projectiles=self._projectiles(block),
             hazards=tuple(p for _, p in self._objects(block, self._ground_hazard)),
+            bodies=self._bodies(block),
         )
 
     def _enemies(self, block: bytes) -> tuple[Enemy, ...]:
@@ -88,6 +89,18 @@ class StateReader:
             Projectile(slot, position)
             for slot, position in self._objects(block, self._projectile)
         )
+
+    def _bodies(self, block: bytes) -> tuple[Projectile, ...]:
+        found = []
+        for slot in self._object_slots:
+            offset = self._category_table + slot * self._slot_size - self._start
+            category = block[offset]
+            if category & self._effect_bit or category in self._no_animation:
+                continue
+            position = self._position(block, slot)
+            if position is not None:
+                found.append(Projectile(slot, position))
+        return tuple(found)
 
     def _objects(self, block: bytes, category: int):
         """(slot, position) of every object of one category."""

@@ -46,11 +46,56 @@ def test_escape_walk_ends_by_itself():
     assert dodger.escapes == 1
 
 
-def test_jumps_over_a_floor_explosive():
+def test_walks_away_from_an_enemy_falling_on_her():
+    # Recorded drop: about 5 px per frame down, drifting sideways; this one
+    # lands just right of Annie, so she walks left.
+    dodger = Dodger()
+    for frame in range(30):
+        x, y = 235 - frame, 17 + 5 * frame
+        frame_state = GameState(
+            annie=PlayerState(body=ANNIE, crosshair=Position(100, 80)),
+            bodies=(Projectile(29, Position(x, y)),),
+        )
+        actions = dodger.decide(frame_state, frame / 60)
+        if actions:
+            assert actions == {Action.LEFT}
+            assert y < ANNIE.y - 60  # still in the air when she starts
+            return
+    raise AssertionError("no escape")
+
+
+def test_ignores_enemy_walking_on_the_floor():
+    dodger = Dodger()
+    for frame in range(30):
+        frame_state = GameState(
+            annie=PlayerState(body=ANNIE, crosshair=Position(100, 80)),
+            bodies=(Projectile(29, Position(260 - 3 * frame, 180)),),
+        )
+        assert dodger.decide(frame_state, frame / 60) is None
+
+
+def test_cornered_under_a_falling_enemy_walks_instead_of_jumping():
+    dodger = Dodger()
+    dodger._walls[Action.LEFT] = ANNIE.x  # left screen edge
+    for frame in range(30):
+        frame_state = GameState(
+            annie=PlayerState(body=ANNIE, crosshair=Position(100, 80)),
+            bodies=(Projectile(30, Position(210, 15 + 5 * frame)),),
+        )
+        actions = dodger.decide(frame_state, frame / 60)
+        if actions:
+            assert actions == {Action.RIGHT}
+            return
+    raise AssertionError("no escape")
+
+
+def test_dodges_a_bomb_at_her_feet_with_two_jumps():
     dodger = Dodger()
     frame = state(hazards=(Position(180, 178),))
-    assert dodger.decide(frame, 0) == {Action.JUMP, Action.RIGHT}
-    assert dodger.decide(state(), JUMP_FOR / 2) == {Action.RIGHT}
+    pattern = [dodger.decide(frame if t == 0 else state(), t) for t in (0, 0.1, 0.16, 0.5)]
+    jump, run = {Action.JUMP, Action.RIGHT}, {Action.RIGHT}
+    assert pattern == [jump, run, jump, run]
+    assert dodger.decide(state(), JUMP_FOR + 0.01) is None
 
 
 def test_ignores_a_floor_explosive_far_away():
@@ -59,14 +104,10 @@ def test_ignores_a_floor_explosive_far_away():
 
 def test_learns_a_wall_and_jumps_the_other_way():
     dodger = Dodger()
-    fly(dodger, (32, 195))
+    fly(dodger, (32, 195))  # walks RIGHT but never moves: a wall
     for step in range(20):
         dodger.decide(state(), 0.5 + step / 60)
     actions, _ = fly(dodger, (33, 195), start=2.0)
-    assert actions == {Action.RIGHT}
-    for step in range(12):
-        dodger.decide(state((33, 195, 120)), 2.3 + step / 60)
-    actions, _ = fly(dodger, (34, 195), start=4.0)
     assert actions == {Action.JUMP, Action.LEFT}
 
 

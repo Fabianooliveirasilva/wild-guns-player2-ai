@@ -24,6 +24,11 @@ BOSS_AIM_HEIGHTS = (0, -20, 20)  # bosses store their centre
 TRY_HEIGHT_FOR = 0.6  # seconds
 GIVE_UP_AFTER = 2.6  # seconds on target with no points: probably not an enemy
 IGNORE_FOR = 4.0
+# Enemies that reach Annie's floor (the knife bandits) are hit with the gun
+# butt by tapping SHOOT quickly (told by the player).
+MELEE_DX = 40
+MELEE_DY = 12
+MELEE_TAP = 0.05  # seconds pressed, then the same released
 
 # Cooperation (pixels). Target costs are added to the crosshair distance.
 THREAT_DX = 40  # an enemy this close to Clint's column threatens him
@@ -58,6 +63,9 @@ class CombatAgent:
         escape = self.dodger.decide(state, now)
         if escape is not None:
             return escape
+        if self._enemy_beside(state):
+            pressed = int(now / MELEE_TAP) % 2 == 0
+            return {Action.SHOOT} if pressed else set()
         self.target = self._select_target(state, now)
         walk = self._walk_direction(state, now)
         if self.target:
@@ -69,6 +77,15 @@ class CombatAgent:
         if now - self._last_target_time < SHOOT_HOLD:
             return {Action.SHOOT}
         return {walk} if walk else set()
+
+    def _enemy_beside(self, state: GameState) -> bool:
+        annie = state.annie.body
+        return any(
+            not enemy.is_boss
+            and abs(enemy.position.x - annie.x) <= MELEE_DX
+            and abs(enemy.position.y - annie.y) <= MELEE_DY
+            for enemy in state.enemies
+        )
 
     def _select_target(self, state: GameState, now: float) -> Enemy | None:
         on_screen = {
