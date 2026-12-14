@@ -84,3 +84,8 @@ Os trechos de jogo são diferentes, então as linhas **não são comparáveis**.
 - Golpes restantes nessa sessão: bomba rolando com a Annie encurralada na borda direita (2), balas (2), 1 com o jogo congelado.
 - Coronhada com alcance medido (24 px, pela pose `$7E1104` = 0x0A quando ela não está atirando), sem pausa; laço com pausa em alvos vivos há 2,5 s e chefes: 2 min na fase dos bandidos de faca → 31 séries de coronhada, 3 laços, 5 esquivas, 0 bombas pegas; **7 golpes em 1,9 min** (1 com jogo congelado). Sem melhora mensurável ainda; amostra pequena.
 - Balas lentas ("limões") como alvos prioritários: só teste unitário.
+
+### Ataques não avisados (gravações de 3 min, rec13 e rec14)
+- 37 golpes sem aviso: 12 de inimigos pulando de meia altura (categoria `07`), 14 de tiros rápidos (categoria `1F`, tipo `$7E1000+4i` = `0x32`).
+- Previsão por "entrada no corpo" (movimento linear, 0,5 s): reprodução das gravações → 15 sem aviso.
+- Tiros rápidos: sinal ruidoso. Com largura 12 px, 21 de 47 golpes avisados com ~93 alarmes (≈ 1 em 4,5 real). Precisa de validação ao vivo.

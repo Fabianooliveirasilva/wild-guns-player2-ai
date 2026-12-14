@@ -20,6 +20,9 @@ CHEST_HEIGHT = 40  # pixels above the base where bullets arrive
 HEAD_HEIGHT = 60  # a falling enemy below this touches Annie
 HIT_DX = 20  # a bullet arriving this close to Annie's column hits her
 FALL_DX = 28  # a falling enemy is wider than a bullet
+# Fast shots are a noisy signal: on two recordings ~1 in 4-5 warnings was a
+# real hit (21 of 47 hits warned at this width). Narrow to limit false alarms.
+FAST_DX = 12
 VELOCITY_WINDOW = 0.12  # seconds: falls accelerate, so use recent motion
 DODGE_LEAD = 0.5  # seconds before arrival to start moving
 MIN_VY = 15.0  # pixels/second; slower objects are not incoming bullets
@@ -161,11 +164,22 @@ class Dodger:
             arrival = predict(tracks[bullet.slot], annie, now, CHEST_HEIGHT)
             if arrival:
                 found.append((*arrival, BULLET))
-        for body in state.bodies:  # enemies falling onto her
+        for body in state.bodies:  # enemies falling or jumping onto her
             tracks[body.slot] = self._track(body, now)
             arrival = predict(tracks[body.slot], annie, now, HEAD_HEIGHT, FALL_DX)
+            if (  # jumping at her from mid height (walkers are for the gun butt)
+                arrival is None
+                and body.position.y > annie.y - HEAD_HEIGHT
+                and descending(tracks[body.slot])
+            ):
+                arrival = reaches_body(tracks[body.slot], annie, FALL_DX)
             if arrival:
                 found.append((*arrival, FALL))
+        for shot in state.fast_shots:  # machine gun, also from the side
+            tracks[shot.slot] = self._track(shot, now)
+            arrival = reaches_body(tracks[shot.slot], annie, FAST_DX)
+            if arrival:
+                found.append((*arrival, BULLET))
         self._tracks = tracks
         for hazard in state.hazards:
             if (
@@ -193,6 +207,30 @@ def descending(track: Track) -> bool:
     (first_time, first), (last_time, last) = track[0], track[-1]
     age = last_time - first_time
     return age >= MIN_TRACK and (last.y - first.y) / age >= MIN_VY
+
+
+BODY_HEIGHT = 90  # pixels above her base that her body covers
+MIN_SPEED = 30.0  # pixels/second; slower things are not attacking
+
+
+def reaches_body(
+    track: Track, annie: Position, reach: int
+) -> tuple[float, float] | None:
+    """When something moving in a straight line enters Annie's body box."""
+    (first_time, first), (last_time, last) = track[0], track[-1]
+    age = last_time - first_time
+    if age < MIN_TRACK:
+        return None
+    vx, vy = (last.x - first.x) / age, (last.y - first.y) / age
+    if abs(vx) + abs(vy) < MIN_SPEED:
+        return None
+    steps = int(DODGE_LEAD * 60)
+    for step in range(steps + 1):
+        t = step / 60
+        x, y = last.x + vx * t, last.y + vy * t
+        if abs(x - annie.x) <= reach and annie.y - BODY_HEIGHT <= y <= annie.y + 10:
+            return t, x
+    return None
 
 
 def predict(

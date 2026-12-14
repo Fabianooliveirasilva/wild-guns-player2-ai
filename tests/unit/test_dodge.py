@@ -145,3 +145,33 @@ def test_learns_the_wall_while_jumping():
     for step in range(20):  # she does not move: wall on the right
         dodger.decide(state(), 0.02 + step / 60)
     assert dodger._walls.get(Action.RIGHT) == ANNIE.x
+
+
+def test_dodges_a_fast_shot_coming_from_the_side():
+    dodger = Dodger()
+    for frame in range(20):
+        x = 60 + 6 * frame  # 360 px/s towards her, at chest height
+        frame_state = GameState(
+            annie=PlayerState(body=ANNIE, crosshair=Position(100, 80)),
+            fast_shots=(Projectile(50, Position(x, 140)),),
+        )
+        actions = dodger.decide(frame_state, frame / 60)
+        if actions:
+            assert actions == {Action.RIGHT}  # away from it
+            assert x < ANNIE.x - 20
+            return
+    raise AssertionError("no escape")
+
+
+def test_escapes_an_enemy_jumping_at_her_from_mid_height():
+    dodger = Dodger()
+    for frame in range(30):
+        x, y = 150 + 2 * frame, 140 + frame  # jumps in from the left
+        frame_state = GameState(
+            annie=PlayerState(body=ANNIE, crosshair=Position(100, 80)),
+            bodies=(Projectile(12, Position(x, y)),),
+        )
+        if dodger.decide(frame_state, frame / 60):
+            assert x < ANNIE.x - 10
+            return
+    raise AssertionError("no escape")

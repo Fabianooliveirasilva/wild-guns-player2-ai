@@ -36,6 +36,10 @@ class StateReader:
         self._slot_size = data["slot_size"]
         self._slots = data["slots"]
         self._projectile = int(data["projectile_category"], 16)
+        # Fast shots (machine gun) share the effects' category; their type
+        # byte (first byte of the entry) tells them apart. Seen hitting Annie.
+        fast = data["fast_projectile"]
+        self._fast_shot = (int(fast["category"], 16), int(fast["type"], 16))
         self._ground_hazard = int(data["ground_hazard_category"], 16)
         self._animation_table = int(data["animation_table"], 16)
         first, last = data["object_slots"]
@@ -66,6 +70,7 @@ class StateReader:
             annie=self._player(block, "annie"),
             enemies=self._enemies(block),
             projectiles=self._projectiles(block),
+            fast_shots=self._fast_shots(block),
             hazards=tuple(p for _, p in self._objects(block, self._ground_hazard)),
             bodies=self._bodies(block),
         )
@@ -101,6 +106,15 @@ class StateReader:
                 continue
             position = self._position(block, slot)
             if position is not None:
+                found.append(Projectile(slot, position))
+        return tuple(found)
+
+    def _fast_shots(self, block: bytes) -> tuple[Projectile, ...]:
+        category, kind = self._fast_shot
+        found = []
+        for slot, position in self._objects(block, category):
+            entry = self._category_table - 2 + slot * self._slot_size - self._start
+            if block[entry] == kind:
                 found.append(Projectile(slot, position))
         return tuple(found)
 
