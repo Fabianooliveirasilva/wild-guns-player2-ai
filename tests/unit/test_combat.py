@@ -2,19 +2,25 @@ from agents.annie.combat import (
     GIVE_UP_AFTER,
     REPOSITION_EVERY,
     REPOSITION_FOR,
+    LASSO_AFTER,
     SHOOT_HOLD,
     TRY_HEIGHT_FOR,
     CombatAgent,
 )
 from controllers.input_mapping.snes import Action
-from core.game_state.state import Enemy, GameState, PlayerState, Position
+from core.game_state.state import Enemy, GameState, PlayerState, Position, Projectile
+
+
+# Annie's base is put far below the test enemies so that they are never
+# within gun-butt reach unless a test asks for it.
+FLOOR = 400
 
 
 def state(enemies=(), crosshair=(100, 80), annie_x=200, clint_x=60, score=0):
     return GameState(
-        clint=PlayerState(body=Position(clint_x, 180)),
+        clint=PlayerState(body=Position(clint_x, FLOOR)),
         annie=PlayerState(
-            body=Position(annie_x, 180), crosshair=Position(*crosshair), score=score
+            body=Position(annie_x, FLOOR), crosshair=Position(*crosshair), score=score
         ),
         enemies=tuple(Enemy(slot, Position(x, y)) for slot, x, y in enemies),
     )
@@ -122,13 +128,13 @@ def test_stands_still_with_room_and_no_enemies():
     assert CombatAgent().decide(state(), 10) == set()
 
 
-def coop(enemies, clint_x=60, clint_crosshair=None, annie_x=300):
+def coop(enemies, clint_x=60, clint_crosshair=None, annie_x=300, annie_y=FLOOR):
     return GameState(
         clint=PlayerState(
-            body=Position(clint_x, 180),
+            body=Position(clint_x, annie_y),
             crosshair=Position(*clint_crosshair) if clint_crosshair else None,
         ),
-        annie=PlayerState(body=Position(annie_x, 180), crosshair=Position(150, 80)),
+        annie=PlayerState(body=Position(annie_x, annie_y), crosshair=Position(150, 80)),
         enemies=tuple(Enemy(slot, Position(x, y)) for slot, x, y in enemies),
     )
 
@@ -166,17 +172,46 @@ def test_takes_only_short_spaced_steps_during_combat():
     assert agent.decide(far, REPOSITION_EVERY + 0.1) == {Action.LEFT}
 
 
-def test_gun_butt_is_bursts_of_three_taps():
+def test_gun_butt_is_three_quick_taps():
     agent = CombatAgent()
-    frame = coop([(10, 170, 104)], annie_x=160)  # recorded knife bandit
+    frame = coop([(10, 170, 104)], annie_x=160, annie_y=182)  # knife bandit
     pressed = [
-        Action.SHOOT in agent.decide(frame, 0.01 + step * 0.05) for step in range(12)
+        Action.SHOOT in agent.decide(frame, 0.01 + step * 0.05) for step in range(6)
     ]
-    assert pressed[:6] == [True, False, True, False, True, False]
-    assert not any(pressed[6:12])  # pause between bursts
+    assert pressed == [True, False, True, False, True, False]
+    assert agent.melees == 1
+
+
+def test_lasso_on_a_target_still_alive_after_a_while():
+    agent = CombatAgent()
+    frame = coop([(10, 200, 100)], annie_x=300, clint_x=220)
+
+    def on_target(score):  # a robot: every shot scores, it does not die
+        annie = PlayerState(body=frame.annie.body, crosshair=Position(200, 80), score=score)
+        return GameState(clint=frame.clint, annie=annie, enemies=frame.enemies)
+
+    for step in range(int(LASSO_AFTER * 10)):
+        assert Action.SHOOT in agent.decide(on_target(step), step / 10)
+    assert agent.decide(on_target(99), LASSO_AFTER + 0.1) == set()  # pause, then taps
+    assert agent.lassos == 1
 
 
 def test_no_gun_butt_against_enemy_a_bit_further_away():
     agent = CombatAgent()
-    frame = coop([(10, 190, 136)], annie_x=160)  # background gunman, 30 px
+    frame = coop([(10, 210, 136)], annie_x=160, annie_y=182)  # 50 px away
     assert agent.decide(frame, 0) != {Action.SHOOT} or agent.target is not None
+
+
+def test_shoots_down_a_slow_bullet_before_enemies():
+    agent = CombatAgent()
+    for step in range(10):
+        y = 60 + 2 * step  # 120 px/s down
+        frame = GameState(
+            clint=PlayerState(body=Position(220, FLOOR)),
+            annie=PlayerState(body=Position(300, FLOOR), crosshair=Position(150, 80)),
+            enemies=(Enemy(10, Position(160, 100)),),
+            projectiles=(Projectile(40, Position(250, y)),),
+        )
+        actions = agent.decide(frame, step / 60)
+    assert agent.target.slot == 40 and agent.target.is_bullet
+    assert actions == {Action.SHOOT, Action.RIGHT}

@@ -24,22 +24,26 @@ BOSS_AIM_HEIGHTS = (0, -20, 20)  # bosses store their centre
 TRY_HEIGHT_FOR = 0.6  # seconds
 GIVE_UP_AFTER = 2.6  # seconds on target with no points: probably not an enemy
 IGNORE_FOR = 4.0
-# Enemies right beside Annie (the knife bandits) are hit with the gun butt:
-# 2-3 quick SHOOT taps (told by the player). Endless taps would be read as
-# something else, so taps come in bursts.
-# Knife bandits come up in front and are stored ~80 px above her base, so
-# "beside" means close in x anywhere along her body height. Taps also shoot,
-# so a wrong match costs little.
-MELEE_DX = 20
-MELEE_ABOVE = 90  # pixels above Annie's base
-MELEE_BELOW = 12
-MELEE_TAP = 0.05  # seconds pressed, then the same released
+# SHOOT taps, told by the player: 2-3 taps with an enemy beside her give the
+# gun-butt blow (also while shooting); quick taps after a pause throw the
+# lasso, which holds the target for a few seconds (for sub-bosses and robots).
+TAP = 0.05  # seconds pressed, then the same released
+LASSO_PAUSE = 0.2  # Y released first, so the taps are not plain shots
 MELEE_TAPS = 3
-MELEE_PAUSE = 0.3  # seconds between bursts
+# Reach measured from the "gun raised" pose ($7E1104 = 0x0A) that appears when
+# she is not shooting and an enemy comes closer than ~24 px.
+MELEE_DX = 24
+MELEE_ABOVE = 90  # knife bandits are stored ~80 px above her base
+MELEE_BELOW = 12
+LASSO_TAPS = 6
+LASSO_AFTER = 2.5  # seconds on a target that is still alive
+LASSO_COOLDOWN = 6.0
+TAP_REST = 0.3  # after a sequence, before another one
 
 # Cooperation (pixels). Target costs are added to the crosshair distance.
 THREAT_DX = 40  # an enemy this close to Clint's column threatens him
 THREAT_BONUS = 120
+BULLET_BONUS = 160  # shooting down a slow bullet comes first (player advice)
 CLAIMED_DX, CLAIMED_ABOVE, CLAIMED_BELOW = 24, 80, 16  # Clint's crosshair on it
 CLAIMED_PENALTY = 120
 MIN_SPACING = 56  # between Annie and Clint
@@ -53,7 +57,12 @@ class CombatAgent:
     def __init__(self) -> None:
         self.target: Enemy | None = None
         self.dodger = Dodger()
-        self._melee_start = float("-inf")
+        self._taps_start = float("-inf")
+        self._taps_end = float("-inf")
+        self._last_lasso = float("-inf")
+        self._target_since = 0.0
+        self.melees = 0
+        self.lassos = 0
         self._score = 0
         self._height = 0  # index in the aim heights; kept while it earns points
         self._on_target_since: float | None = None
@@ -71,26 +80,45 @@ class CombatAgent:
         escape = self.dodger.decide(state, now)
         if escape is not None:
             return escape
-        melee = self._enemy_beside(state)
-        if melee:
-            if now - self._melee_start > 2 * MELEE_TAP * MELEE_TAPS + MELEE_PAUSE:
-                self._melee_start = now
-            phase = int((now - self._melee_start) / MELEE_TAP)
-            if not (phase < 2 * MELEE_TAPS and phase % 2 == 0):
-                return set()  # released between taps (directions would walk)
+        if now < self._taps_end:
+            return self._tap_buttons(now)
+        if self._enemy_beside(state) and now >= self._taps_end + TAP_REST:
+            self.melees += 1
+            return self._start_taps(now, MELEE_TAPS, pause=0.0)
         self.target = self._select_target(state, now)
         walk = self._walk_direction(state, now)
         if self.target:
             self._last_target_time = now
-            if walk and not melee and self._stepping(now):
+            if walk and self._stepping(now):
                 return {walk}
             point = self._aim_point(self.target, now)
-            return {Action.SHOOT} | aim(state.annie.crosshair, point)
-        if melee:
-            return {Action.SHOOT}
+            directions = aim(state.annie.crosshair, point)
+            if not directions and self._lasso_ready(now):
+                self._last_lasso = now
+                self.lassos += 1
+                return self._start_taps(now, LASSO_TAPS, pause=LASSO_PAUSE)
+            return {Action.SHOOT} | directions
         if now - self._last_target_time < SHOOT_HOLD:
             return {Action.SHOOT}
         return {walk} if walk else set()
+
+    def _start_taps(self, now: float, taps: int, pause: float) -> set[Action]:
+        self._taps_start = now + pause
+        self._taps_end = now + pause + 2 * TAP * taps
+        return self._tap_buttons(now)
+
+    def _tap_buttons(self, now: float) -> set[Action]:
+        """Optionally release SHOOT, then tap it; no directions (they walk)."""
+        elapsed = now - self._taps_start
+        pressed = elapsed >= 0 and int(elapsed / TAP) % 2 == 0
+        return {Action.SHOOT} if pressed else set()
+
+    def _lasso_ready(self, now: float) -> bool:
+        if self.target is None or now - self._last_lasso < LASSO_COOLDOWN:
+            return False
+        if self.target.is_bullet:
+            return False
+        return self.target.is_boss or now - self._target_since >= LASSO_AFTER
 
     def _enemy_beside(self, state: GameState) -> bool:
         annie = state.annie.body
@@ -102,9 +130,12 @@ class CombatAgent:
         )
 
     def _select_target(self, state: GameState, now: float) -> Enemy | None:
+        bullets = [
+            Enemy(b.slot, b.position, is_bullet=True) for b in self.dodger.incoming
+        ]
         on_screen = {
             enemy.slot: enemy
-            for enemy in state.enemies
+            for enemy in (*state.enemies, *bullets)
             if abs(enemy.position.x - state.annie.body.x) < MAX_TARGET_DX
         }
         # Given-up targets are only a last resort: a boss can be invulnerable
@@ -120,10 +151,15 @@ class CombatAgent:
         if bosses:  # minions and orbs keep coming; the boss ends the fight
             candidates = bosses
             current = current if current and current.is_boss else None
+        elif current and not current.is_bullet and any(
+            e.is_bullet for e in candidates.values()
+        ):
+            current = None  # shoot the bullet down first
         elif current and not threatens(current, state.clint.body):
             if any(threatens(e, state.clint.body) for e in candidates.values()):
                 current = None  # go help Clint
         if current is None:
+            self._target_since = now
             self._on_target_since = None
             self._height = 0
             self._score = state.annie.score or 0
@@ -153,6 +189,8 @@ class CombatAgent:
         tried = 0
         if self._on_target_since is not None:
             tried = int((now - self._on_target_since) / TRY_HEIGHT_FOR)
+        if target.is_bullet:
+            return target.position
         heights = BOSS_AIM_HEIGHTS if target.is_boss else AIM_HEIGHTS
         offset = heights[(self._height + tried) % len(heights)]
         return Position(target.position.x, max(target.position.y + offset, 0))
@@ -205,6 +243,8 @@ def cost(enemy: Enemy, state: GameState) -> int:
         value -= THREAT_BONUS
     if claimed(enemy, state.clint.crosshair):
         value += CLAIMED_PENALTY
+    if enemy.is_bullet:
+        value -= BULLET_BONUS
     return value
 
 

@@ -82,3 +82,5 @@ Os trechos de jogo são diferentes, então as linhas **não são comparáveis**.
 - Formação voadora na altura da cabeça: sem solução.
 - Coronhada revisada (bandido da faca fica ~80 px acima da base; |dx| ≤ 20; séries de 3 toques): na fase dos bandidos de faca, 22 ocasiões em 1,2 min de jogo, pontos em algumas (+20, +40, +10) e nenhum golpe de faca registrado. Amostra pequena.
 - Golpes restantes nessa sessão: bomba rolando com a Annie encurralada na borda direita (2), balas (2), 1 com o jogo congelado.
+- Coronhada com alcance medido (24 px, pela pose `$7E1104` = 0x0A quando ela não está atirando), sem pausa; laço com pausa em alvos vivos há 2,5 s e chefes: 2 min na fase dos bandidos de faca → 31 séries de coronhada, 3 laços, 5 esquivas, 0 bombas pegas; **7 golpes em 1,9 min** (1 com jogo congelado). Sem melhora mensurável ainda; amostra pequena.
+- Balas lentas ("limões") como alvos prioritários: só teste unitário.

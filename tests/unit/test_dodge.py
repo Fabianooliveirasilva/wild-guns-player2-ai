@@ -92,10 +92,14 @@ def test_cornered_under_a_falling_enemy_walks_instead_of_jumping():
 def test_dodges_a_bomb_at_her_feet_with_two_jumps():
     dodger = Dodger()
     frame = state(hazards=(Position(180, 178),))
-    pattern = [dodger.decide(frame if t == 0 else state(), t) for t in (0, 0.1, 0.16, 0.5)]
+
+    def moving(t):  # she travels while dodging
+        return state(annie=Position(ANNIE.x + int(t * 120), ANNIE.y))
+
+    pattern = [dodger.decide(frame if t == 0 else moving(t), t) for t in (0, 0.1, 0.16, 0.5)]
     jump, run = {Action.JUMP, Action.RIGHT}, {Action.RIGHT}
     assert pattern == [jump, run, jump, run]
-    assert dodger.decide(state(), JUMP_FOR + 0.01) is None
+    assert dodger.decide(moving(JUMP_FOR + 0.01), JUMP_FOR + 0.01) is None
 
 
 def test_ignores_a_floor_explosive_far_away():
@@ -115,3 +119,22 @@ def test_uses_a_bomb_only_against_several_bullets():
     paths = [(32 + i, 200 + i) for i in range(BOMB_THREATS)]
     assert fly(Dodger(), *paths)[0] == {Action.BOMB}
     assert Action.BOMB not in fly(Dodger(), *paths, bombs=0)[0]
+
+
+def test_cornered_waits_for_the_bomb_and_picks_it_up():
+    dodger = Dodger()
+    dodger._walls[Action.RIGHT] = ANNIE.x  # right screen edge
+    rolling = state(hazards=(Position(170, 178),))
+    assert dodger.decide(rolling, 0) == set()  # waits
+    at_feet = state(hazards=(Position(195, 178),))
+    taps = [dodger.decide(at_feet, t) for t in (0.5, 0.57, 0.62, 0.67)]
+    assert taps == [{Action.SHOOT}, set(), {Action.SHOOT}, set()]
+    assert dodger.pickups == 1
+
+
+def test_learns_the_wall_while_jumping():
+    dodger = Dodger()
+    dodger.decide(state(hazards=(Position(180, 178),)), 0)  # dodge right
+    for step in range(20):  # she does not move: wall on the right
+        dodger.decide(state(), 0.02 + step / 60)
+    assert dodger._walls.get(Action.RIGHT) == ANNIE.x

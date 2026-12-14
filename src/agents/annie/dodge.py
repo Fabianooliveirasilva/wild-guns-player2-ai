@@ -5,7 +5,9 @@ plane about CHEST_HEIGHT above her base; Annie walks ~112 px/s; a jump rises
 69 px and lasts ~0.75 s, moving faster sideways than walking. So bullets are
 escaped by walking (no time exposed in the air). Bombs at her feet are
 escaped with the dodge: jump, release, jump again in the air, holding the
-direction (advice from the player; it carries her ~100 px). Some enemies drop from the top of the screen onto the
+direction (advice from the player; it carries her ~100 px). Cornered
+against a wall, she waits for the bomb to reach her feet and picks it up
+with two SHOOT taps, which throws it at the crosshair (player's advice). Some enemies drop from the top of the screen onto the
 player (about 0.5 s from y 17 to the floor); they are escaped by walking.
 """
 
@@ -33,6 +35,10 @@ JUMP_FOR = 0.8  # seconds holding the direction while in the air
 BLOCKED_AFTER = 0.15  # seconds walking without moving: there is a wall
 WALL_DX = 30  # this close to a known wall there is no room to escape
 
+PICKUP_DX = 10  # bomb this close is under her feet
+PICKUP_TAPS = ((0.0, 0.05), (0.10, 0.15))  # SHOOT pressed during these
+PICKUP_FOR = 0.25
+
 BOMB_THREATS = 3  # bullets arriving together that justify a bomb
 BOMB_PRESS = 0.1
 BOMB_COOLDOWN = 8.0
@@ -55,6 +61,9 @@ class Dodger:
         self._walls: dict[Action, int] = {}  # learned limits of the stage
         self._bomb_start = float("-inf")
         self.escapes = 0
+        self.pickups = 0
+        self.incoming: list[Projectile] = []  # bullets coming down this frame
+        self._picking = False
 
     def decide(self, state: GameState, now: float) -> set[Action] | None:
         """Buttons to hold while escaping, or None when there is no danger."""
@@ -65,7 +74,9 @@ class Dodger:
         self._forget_passed_walls(annie.x)
         elapsed = now - self._start
         if elapsed < self._duration:
-            if not self._jumping and self._blocked(annie.x, now):
+            if self._picking:
+                return self._pickup_buttons(elapsed)
+            if self._blocked(annie.x, now):
                 self._walls[self._direction] = annie.x
                 self._duration = 0.0  # pick another way out
             else:
@@ -79,8 +90,21 @@ class Dodger:
         ):
             self._bomb_start = now
             return {Action.BOMB}
-        self._begin(min(threats), annie, now)
+        threat = min(threats)
+        _, x, kind = threat
+        away = Action.LEFT if x >= annie.x else Action.RIGHT
+        if kind == FLOOR and self._near_wall(away, annie.x):
+            if abs(x - annie.x) > PICKUP_DX:
+                return set()  # cornered: stand still until it reaches her feet
+            self._start, self._duration, self._picking = now, PICKUP_FOR, True
+            self.pickups += 1
+            return self._pickup_buttons(0.0)
+        self._begin(threat, annie, now)
         return self._buttons(0.0)
+
+    def _pickup_buttons(self, elapsed: float) -> set[Action]:
+        pressed = any(start <= elapsed < end for start, end in PICKUP_TAPS)
+        return {Action.SHOOT} if pressed else set()
 
     def _begin(self, threat: Threat, annie: Position, now: float) -> None:
         _, x, kind = threat
@@ -93,6 +117,7 @@ class Dodger:
         self._duration = JUMP_FOR if self._jumping else WALK_FOR
         self._start = self._moved_at = now
         self._moved_x = annie.x
+        self._picking = False
         self.escapes += 1
 
     def _buttons(self, elapsed: float) -> set[Action]:
@@ -126,8 +151,11 @@ class Dodger:
             return []
         found = []
         tracks = {}
+        self.incoming = []
         for bullet in state.projectiles:
             tracks[bullet.slot] = self._track(bullet, now)
+            if descending(tracks[bullet.slot]):
+                self.incoming.append(bullet)
             arrival = predict(tracks[bullet.slot], annie, now, CHEST_HEIGHT)
             if arrival:
                 found.append((*arrival, BULLET))
@@ -157,6 +185,12 @@ class Dodger:
         if previous and not samples:
             samples = [previous[-1]]
         return samples + [(now, position)]
+
+
+def descending(track: Track) -> bool:
+    (first_time, first), (last_time, last) = track[0], track[-1]
+    age = last_time - first_time
+    return age >= MIN_TRACK and (last.y - first.y) / age >= MIN_VY
 
 
 def predict(

@@ -28,6 +28,8 @@ class Enemy:
     position: Position
     # Big targets (boss dome, large drone): position is their centre.
     is_boss: bool = False
+    # An enemy bullet; slow ones can be shot down (fills the special gauge).
+    is_bullet: bool = False
 
 
 @dataclass(frozen=True)

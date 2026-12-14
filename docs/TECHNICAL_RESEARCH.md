@@ -137,6 +137,9 @@ Placar: 24 bits em `$7E1FD0` (Clint) e `$7E1FD4` (Annie), guardado dividido por 
 - Explosivo que corre pelo chão: categoria `0x03`.
 - Golpe recebido: a categoria do objeto 1 passa de `0x1E` para `0x1F`, com arremesso (o Y sobe).
 - Andar: ~112 px/s. Pulo: sobe 69 px, ~0,75 s no ar. Segundo B: pulo duplo (até 108 px, ~1,2 s). **Não há invencibilidade observada**; não serve como esquiva.
+- Pose da Annie em `$7E1104`: `0x02` parada, `0x0A` arma levantada (atirando, ou inimigo a < 24 px sem atirar = alcance da coronhada).
+- Inimigos que caem do alto têm contador de animação `FFFF` durante a queda.
+- Dicas do jogador: coronhada com 2-3 toques em Y colada no inimigo; laço (toques rápidos) prende por alguns segundos; balas lentas podem ser abatidas e enchem a barra da arma especial; bomba no pé: esquiva dupla, ou pegar ficando em cima e 2 toques em Y (arremessa na mira).
 - Ainda há ataques não identificados (ver TESTING.md).
 
 ## 7. O que já está comprovado e o que depende de experimento
