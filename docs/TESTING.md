@@ -50,4 +50,14 @@ Ferramenta: `scripts/run_annie.py`, com os cheats de invencibilidade ligados.
 | Salto | ⏳ adiado para a Fase 5 (depende da detecção de projéteis) | |
 | Sub-chefe (fase da ponte metálica) | ✅ derrotado; Annie +2030 e Clint +70 no trecho final. Exigiu ler a partir do objeto 4 (o sub-chefe usa o objeto 7). Ela ainda mira nos pés dele | 2026-12-13 |
 | Chefe da cúpula roxa | ✅ derrotado com a Annie e o Clint. Exigiu: Y vertical acima de 255, categoria `0x34` com contador `FFFF`, prioridade para o chefe e mira no centro | 2026-12-13 |
-| Fase da mina de ouro | ⚠️ observado em 30 s: a mira ficou parada no topo em duas capturas, com um inimigo visível fora dela. Falta investigar | 2026-12-13 |
+| Fase da mina de ouro | ✅ investigado: o script já tinha encerrado, não era travamento | 2026-12-13 |
+
+## Fase 4 — cooperação
+| Critério | Resultado | Data |
+|---|---|---|
+| Acompanha o Clint / não fica distante | ✅ observado: Annie foi de 94 px para 136 px de distância, dentro do limite de 140, seguindo-o pela tela | 2026-12-13 |
+| Robô gigante da mina de ouro | ✅ destruído; placar da Annie +2570 em ~50 s | 2026-12-13 |
+| Defende o Clint (prioriza quem está perto dele) | ⚠️ só teste unitário; a luta tinha um único inimigo | |
+| Não disputa o alvo do Clint | ⚠️ só teste unitário | |
+| Não atrapalha a movimentação | ⏳ avaliação do usuário | |
+| Alterna combate e sobrevivência | ⏳ Fase 5 | |

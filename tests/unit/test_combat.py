@@ -1,4 +1,11 @@
-from agents.annie.combat import GIVE_UP_AFTER, SHOOT_HOLD, TRY_HEIGHT_FOR, CombatAgent
+from agents.annie.combat import (
+    GIVE_UP_AFTER,
+    REPOSITION_EVERY,
+    REPOSITION_FOR,
+    SHOOT_HOLD,
+    TRY_HEIGHT_FOR,
+    CombatAgent,
+)
 from controllers.input_mapping.snes import Action
 from core.game_state.state import Enemy, GameState, PlayerState, Position
 
@@ -113,3 +120,47 @@ def test_steps_away_from_clint_and_turns_at_the_edge():
 
 def test_stands_still_with_room_and_no_enemies():
     assert CombatAgent().decide(state(), 10) == set()
+
+
+def coop(enemies, clint_x=60, clint_crosshair=None, annie_x=160):
+    return GameState(
+        clint=PlayerState(
+            body=Position(clint_x, 180),
+            crosshair=Position(*clint_crosshair) if clint_crosshair else None,
+        ),
+        annie=PlayerState(body=Position(annie_x, 180), crosshair=Position(150, 80)),
+        enemies=tuple(Enemy(slot, Position(x, y)) for slot, x, y in enemies),
+    )
+
+
+def test_prefers_the_enemy_threatening_clint():
+    agent = CombatAgent()
+    agent.decide(coop([(10, 160, 100), (11, 70, 100)]), 0)
+    assert agent.target.slot == 11
+
+
+def test_leaves_current_target_to_defend_clint():
+    agent = CombatAgent()
+    agent.decide(coop([(10, 160, 100)]), 0)
+    agent.decide(coop([(10, 160, 100), (11, 70, 100)]), 0.1)
+    assert agent.target.slot == 11
+
+
+def test_does_not_compete_for_the_enemy_clint_is_aiming_at():
+    agent = CombatAgent()
+    agent.decide(
+        coop([(10, 150, 100), (11, 220, 100)], clint_crosshair=(150, 80)), 0
+    )
+    assert agent.target.slot == 11
+
+
+def test_follows_clint_when_far_away():
+    assert CombatAgent().decide(coop([], clint_x=40, annie_x=240), 10) == {Action.LEFT}
+
+
+def test_takes_only_short_spaced_steps_during_combat():
+    agent = CombatAgent()
+    far = coop([(10, 200, 100)], clint_x=40, annie_x=240)
+    assert agent.decide(far, 0) == {Action.LEFT}
+    assert Action.SHOOT in agent.decide(far, REPOSITION_FOR + 0.1)
+    assert agent.decide(far, REPOSITION_EVERY + 0.1) == {Action.LEFT}

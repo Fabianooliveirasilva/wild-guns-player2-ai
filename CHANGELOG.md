@@ -1,6 +1,11 @@
 # Changelog
 
-## [Não lançado] — Fase 3
+## [Não lançado] — Fase 4
+### Adicionado
+- Prioridade para inimigos perto do Clint, sem disputar o alvo da mira dele.
+- Acompanhamento do Clint com passos curtos durante o combate.
+
+## Fase 3
 ### Adicionado
 - Agente de combate (`src/agents/annie/combat.py`) e `scripts/run_annie.py`.
 - Leitura do placar, usado como sinal de acerto.
