@@ -121,12 +121,15 @@ class CombatAgent:
         return self.target.is_boss or now - self._target_since >= LASSO_AFTER
 
     def _enemy_beside(self, state: GameState) -> bool:
+        """Any body within reach. Knife bandits next to her have an inactive
+        animation counter, so they are not in state.enemies (recorded)."""
         annie = state.annie.body
+        bombs = set(state.hazards)
         return any(
-            not enemy.is_boss
-            and abs(enemy.position.x - annie.x) <= MELEE_DX
-            and -MELEE_BELOW <= annie.y - enemy.position.y <= MELEE_ABOVE
-            for enemy in state.enemies
+            body.position not in bombs
+            and abs(body.position.x - annie.x) <= MELEE_DX
+            and -MELEE_BELOW <= annie.y - body.position.y <= MELEE_ABOVE
+            for body in state.bodies
         )
 
     def _select_target(self, state: GameState, now: float) -> Enemy | None:

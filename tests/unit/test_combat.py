@@ -129,7 +129,9 @@ def test_stands_still_with_room_and_no_enemies():
 
 
 def coop(enemies, clint_x=60, clint_crosshair=None, annie_x=300, annie_y=FLOOR):
+    positions = [Position(x, y) for _, x, y in enemies]
     return GameState(
+        bodies=tuple(Projectile(slot, p) for (slot, _, _), p in zip(enemies, positions)),
         clint=PlayerState(
             body=Position(clint_x, annie_y),
             crosshair=Position(*clint_crosshair) if clint_crosshair else None,
@@ -215,3 +217,16 @@ def test_shoots_down_a_slow_bullet_before_enemies():
         actions = agent.decide(frame, step / 60)
     assert agent.target.slot == 40 and agent.target.is_bullet
     assert actions == {Action.SHOOT, Action.RIGHT}
+
+
+def test_no_gun_butt_against_a_bomb_on_the_floor():
+    agent = CombatAgent()
+    bomb = Position(165, 178)
+    frame = GameState(
+        clint=PlayerState(body=Position(260, 182)),
+        annie=PlayerState(body=Position(160, 182), crosshair=Position(100, 80)),
+        hazards=(bomb,),
+        bodies=(Projectile(7, bomb),),
+    )
+    agent.decide(frame, 0)
+    assert agent.melees == 0
