@@ -90,3 +90,13 @@ Os trechos de jogo são diferentes, então as linhas **não são comparáveis**.
 - Previsão por "entrada no corpo" (movimento linear, 0,5 s): reprodução das gravações → 15 sem aviso.
 - Tiros rápidos: sinal ruidoso. Com largura 12 px, 21 de 47 golpes avisados com ~93 alarmes (≈ 1 em 4,5 real). Precisa de validação ao vivo.
 - Ao vivo (3 min): com esquiva contra tiros rápidos, 9,2 golpes/min e 52 esquivas (atirando 51% do tempo), contra 8,3 golpes/min e 21 esquivas sem ela. **Desligada**; a previsão de inimigos pulando de meia altura foi mantida. Os tiros rápidos (`1F`/`0x32`) ficam como pista para investigar.
+
+## Fase 6 — interface
+| Critério | Resultado | Data |
+|---|---|---|
+| Janela abre, inicia, para e fecha | ✅ teste automatizado no Linux (captura da janela) | 2026-12-13 |
+| Parar e fechar soltam os botões | ✅ testes unitários com controle falso | 2026-12-13 |
+| Configurações persistentes e valores inválidos | ✅ testes unitários | 2026-12-13 |
+| Interface não bloqueia a IA | ✅ a IA roda em linha de execução própria | 2026-12-13 |
+| Uso com o jogo, cooperação e dificuldade perceptíveis | ⏳ avaliação do usuário | |
+| Windows | ⏳ pendente | |

@@ -7,6 +7,8 @@ Escaping bullets (dodge.py) comes before everything else.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from agents.annie.dodge import Dodger
 from controllers.input_mapping.snes import Action
 from core.game_state.state import Enemy, GameState, Position, Projectile
@@ -58,8 +60,27 @@ REPOSITION_FOR = 0.35
 STUCK_AFTER = 0.5  # seconds walking without moving: screen edge
 
 
+@dataclass(frozen=True)
+class Tuning:
+    """What the user can adjust."""
+
+    cooperation: float = 1.0  # scales threat/claim priorities (0 = lone wolf)
+    max_spacing: int = MAX_SPACING
+    reaction: float = 0.0  # seconds before aiming at a newly chosen target
+
+
+COOPERATION_TUNING = {"baixa": (0.0, 220), "normal": (1.0, MAX_SPACING), "alta": (1.5, 100)}
+REACTION_SECONDS = {"facil": 0.45, "normal": 0.2, "maxima": 0.0}
+
+
+def tuning_from(cooperation: str, difficulty: str) -> Tuning:
+    scale, spacing = COOPERATION_TUNING[cooperation]
+    return Tuning(scale, spacing, REACTION_SECONDS[difficulty])
+
+
 class CombatAgent:
-    def __init__(self) -> None:
+    def __init__(self, tuning: Tuning = Tuning()) -> None:
+        self.tuning = tuning
         self.target: Enemy | None = None
         self.dodger = Dodger()
         self._taps_start = float("-inf")
@@ -102,6 +123,8 @@ class CombatAgent:
             self._last_target_time = now
             if walk and self._stepping(now):
                 return {walk}
+            if now - self._target_since < self.tuning.reaction:
+                return {Action.SHOOT}  # still "noticing" the new target
             point = self._aim_point(self.target, now)
             directions = aim(state.annie.crosshair, point)
             if not directions and self._lasso_ready(now):
@@ -192,7 +215,9 @@ class CombatAgent:
             self._height = 0
             self._score = state.annie.score or 0
             return min(
-                candidates.values(), key=lambda e: cost(e, state), default=None
+                candidates.values(),
+                key=lambda e: cost(e, state, self.tuning.cooperation),
+                default=None,
             )
         # Keep the same target, but give up if shooting it earns nothing.
         # The timer starts when the crosshair first reaches it.
@@ -228,10 +253,10 @@ class CombatAgent:
     def _walk_direction(self, state: GameState, now: float) -> Action | None:
         """Where to step to keep a comfortable distance from Clint, if needed."""
         annie, clint = state.annie.body, state.clint.body
-        if clint is None or MIN_SPACING <= abs(annie.x - clint.x) <= MAX_SPACING:
+        if clint is None or MIN_SPACING <= abs(annie.x - clint.x) <= self.tuning.max_spacing:
             self._walk_side = 0
             return None
-        if abs(annie.x - clint.x) > MAX_SPACING:  # follow him
+        if abs(annie.x - clint.x) > self.tuning.max_spacing:  # follow him
             self._walk_side = 0
             return Action.RIGHT if clint.x > annie.x else Action.LEFT
         # Too close: step away, turning around at the screen edge.
@@ -247,7 +272,10 @@ class CombatAgent:
 
     def _far_from_clint(self, state: GameState) -> bool:
         clint = state.clint.body
-        return clint is not None and abs(state.annie.body.x - clint.x) > MAX_SPACING
+        return (
+            clint is not None
+            and abs(state.annie.body.x - clint.x) > self.tuning.max_spacing
+        )
 
     def _stepping(self, now: float) -> bool:
         """During combat, walk only in short, spaced steps."""
@@ -271,12 +299,12 @@ def claimed(enemy: Enemy, crosshair: Position | None) -> bool:
     )
 
 
-def cost(enemy: Enemy, state: GameState) -> int:
+def cost(enemy: Enemy, state: GameState, cooperation: float = 1.0) -> float:
     value = distance(state.annie.crosshair, enemy.position)
     if threatens(enemy, state.clint.body):
-        value -= THREAT_BONUS
+        value -= THREAT_BONUS * cooperation
     if claimed(enemy, state.clint.crosshair):
-        value += CLAIMED_PENALTY
+        value += CLAIMED_PENALTY * cooperation
     if enemy.is_bullet:
         value -= BULLET_BONUS
     return value

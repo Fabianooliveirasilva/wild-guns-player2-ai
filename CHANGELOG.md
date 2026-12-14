@@ -1,6 +1,11 @@
 # Changelog
 
-## [Não lançado] — Fase 5 (parcial)
+## [Não lançado] — Fase 6
+### Adicionado
+- Janela (`apps/desktop/main.py`): iniciar/parar, status do emulador e da Annie, comandos enviados, cooperação e dificuldade, erros.
+- IA em linha de execução separada (`src/services/agent_service.py`) e configurações persistentes.
+
+## Fase 5 (parcial)
 ### Adicionado
 - Previsão de balas e explosivos de chão, com desvio (`src/agents/annie/dodge.py`).
 - Uso de bomba contra várias ameaças simultâneas.
