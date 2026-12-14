@@ -27,8 +27,12 @@ IGNORE_FOR = 4.0
 # Enemies right beside Annie (the knife bandits) are hit with the gun butt:
 # 2-3 quick SHOOT taps (told by the player). Endless taps would be read as
 # something else, so taps come in bursts.
-MELEE_DX = 32  # a knife bandit was recorded stabbing from 29 px
-MELEE_DY = 12
+# Knife bandits come up in front and are stored ~80 px above her base, so
+# "beside" means close in x anywhere along her body height. Taps also shoot,
+# so a wrong match costs little.
+MELEE_DX = 20
+MELEE_ABOVE = 90  # pixels above Annie's base
+MELEE_BELOW = 12
 MELEE_TAP = 0.05  # seconds pressed, then the same released
 MELEE_TAPS = 3
 MELEE_PAUSE = 0.3  # seconds between bursts
@@ -67,20 +71,23 @@ class CombatAgent:
         escape = self.dodger.decide(state, now)
         if escape is not None:
             return escape
-        if self._enemy_beside(state):
+        melee = self._enemy_beside(state)
+        if melee:
             if now - self._melee_start > 2 * MELEE_TAP * MELEE_TAPS + MELEE_PAUSE:
                 self._melee_start = now
             phase = int((now - self._melee_start) / MELEE_TAP)
-            pressed = phase < 2 * MELEE_TAPS and phase % 2 == 0
-            return {Action.SHOOT} if pressed else set()
+            if not (phase < 2 * MELEE_TAPS and phase % 2 == 0):
+                return set()  # released between taps (directions would walk)
         self.target = self._select_target(state, now)
         walk = self._walk_direction(state, now)
         if self.target:
             self._last_target_time = now
-            if walk and self._stepping(now):
+            if walk and not melee and self._stepping(now):
                 return {walk}
             point = self._aim_point(self.target, now)
             return {Action.SHOOT} | aim(state.annie.crosshair, point)
+        if melee:
+            return {Action.SHOOT}
         if now - self._last_target_time < SHOOT_HOLD:
             return {Action.SHOOT}
         return {walk} if walk else set()
@@ -90,7 +97,7 @@ class CombatAgent:
         return any(
             not enemy.is_boss
             and abs(enemy.position.x - annie.x) <= MELEE_DX
-            and abs(enemy.position.y - annie.y) <= MELEE_DY
+            and -MELEE_BELOW <= annie.y - enemy.position.y <= MELEE_ABOVE
             for enemy in state.enemies
         )
 

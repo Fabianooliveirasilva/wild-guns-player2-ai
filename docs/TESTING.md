@@ -80,3 +80,5 @@ Os trechos de jogo são diferentes, então as linhas **não são comparáveis**.
 
 - Coronhada (tocar Y com inimigo colado): **sem efeito medido** (19 ocasiões, +10 pontos no total). Falta confirmar como ela funciona no jogo.
 - Formação voadora na altura da cabeça: sem solução.
+- Coronhada revisada (bandido da faca fica ~80 px acima da base; |dx| ≤ 20; séries de 3 toques): na fase dos bandidos de faca, 22 ocasiões em 1,2 min de jogo, pontos em algumas (+20, +40, +10) e nenhum golpe de faca registrado. Amostra pequena.
+- Golpes restantes nessa sessão: bomba rolando com a Annie encurralada na borda direita (2), balas (2), 1 com o jogo congelado.

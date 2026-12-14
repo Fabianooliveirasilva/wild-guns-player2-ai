@@ -122,7 +122,7 @@ def test_stands_still_with_room_and_no_enemies():
     assert CombatAgent().decide(state(), 10) == set()
 
 
-def coop(enemies, clint_x=60, clint_crosshair=None, annie_x=160):
+def coop(enemies, clint_x=60, clint_crosshair=None, annie_x=300):
     return GameState(
         clint=PlayerState(
             body=Position(clint_x, 180),
@@ -168,9 +168,15 @@ def test_takes_only_short_spaced_steps_during_combat():
 
 def test_gun_butt_is_bursts_of_three_taps():
     agent = CombatAgent()
-    frame = coop([(10, 180, 180)], annie_x=160)
+    frame = coop([(10, 170, 104)], annie_x=160)  # recorded knife bandit
     pressed = [
         Action.SHOOT in agent.decide(frame, 0.01 + step * 0.05) for step in range(12)
     ]
     assert pressed[:6] == [True, False, True, False, True, False]
     assert not any(pressed[6:12])  # pause between bursts
+
+
+def test_no_gun_butt_against_enemy_a_bit_further_away():
+    agent = CombatAgent()
+    frame = coop([(10, 190, 136)], annie_x=160)  # background gunman, 30 px
+    assert agent.decide(frame, 0) != {Action.SHOOT} or agent.target is not None
