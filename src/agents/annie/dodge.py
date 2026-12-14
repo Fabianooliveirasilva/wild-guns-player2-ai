@@ -3,7 +3,7 @@
 Measured in the game: bullets fly in a straight line and reach the player's
 plane about CHEST_HEIGHT above her base; Annie walks ~112 px/s; a jump rises
 69 px and lasts ~0.75 s, moving faster sideways than walking. So bullets are
-escaped by walking (no time exposed in the air). Bombs at her feet are
+dodged too (the player's advice for machine-gun fire). Bombs at her feet are
 escaped with the dodge: jump, release, jump again in the air, holding the
 direction (advice from the player; it carries her ~100 px). Cornered
 against a wall, she waits for the bomb to reach her feet and picks it up
@@ -110,9 +110,10 @@ class Dodger:
         _, x, kind = threat
         away = Action.LEFT if x >= annie.x else Action.RIGHT
         cornered = self._near_wall(away, annie.x)
-        # Jump over floor explosives, and over a bullet when cornered; never
-        # jump towards an enemy falling from above: walk under and past it.
-        self._jumping = kind == FLOOR or (cornered and kind == BULLET)
+        # Dodge (double jump) away from bullets and bombs, as the player
+        # advised for machine-gun fire; never jump towards an enemy falling
+        # from above: walk under and past it.
+        self._jumping = kind in (FLOOR, BULLET)
         self._direction = OPPOSITE[away] if cornered else away
         self._duration = JUMP_FOR if self._jumping else WALK_FOR
         self._start = self._moved_at = now

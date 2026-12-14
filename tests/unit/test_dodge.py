@@ -24,8 +24,8 @@ def fly(dodger, *paths, bombs=3, start=0.0):
     return None, None
 
 
-def test_walks_away_from_a_bullet_aimed_at_her():
-    assert fly(Dodger(), (32, 205))[0] == {Action.LEFT}
+def test_dodges_away_from_a_bullet_aimed_at_her():
+    assert fly(Dodger(), (32, 205))[0] == {Action.JUMP, Action.LEFT}
 
 
 def test_ignores_bullet_that_will_miss():
@@ -38,11 +38,15 @@ def test_ignores_static_effects():
         assert dodger.decide(state((30, 200, 130)), step / 60) is None
 
 
-def test_escape_walk_ends_by_itself():
+def test_bullet_dodge_ends_by_itself():
     dodger = Dodger()
     _, start = fly(dodger, (32, 195))
-    assert dodger.decide(state(), start + 0.05) == {Action.RIGHT}
-    assert dodger.decide(state(), start + WALK_FOR + 0.01) is None
+
+    def moving(t):
+        return state(annie=Position(ANNIE.x + int((t - start) * 120), ANNIE.y))
+
+    assert dodger.decide(moving(start + 0.1), start + 0.1) == {Action.RIGHT}
+    assert dodger.decide(moving(start + JUMP_FOR + 0.01), start + JUMP_FOR + 0.01) is None
     assert dodger.escapes == 1
 
 
@@ -108,11 +112,11 @@ def test_ignores_a_floor_explosive_far_away():
 
 def test_learns_a_wall_and_jumps_the_other_way():
     dodger = Dodger()
-    fly(dodger, (32, 195))  # walks RIGHT but never moves: a wall
+    fly(dodger, (32, 195))  # dodges RIGHT but never moves: a wall
     for step in range(20):
         dodger.decide(state(), 0.5 + step / 60)
     actions, _ = fly(dodger, (33, 195), start=2.0)
-    assert actions == {Action.JUMP, Action.LEFT}
+    assert actions == {Action.JUMP, Action.LEFT}  # the other way
 
 
 def test_uses_a_bomb_only_against_several_bullets():
