@@ -46,8 +46,6 @@ class GameState:
     annie: PlayerState = PlayerState()
     enemies: tuple[Enemy, ...] = ()
     projectiles: tuple[Projectile, ...] = ()
-    # Fast shots that may come from the side (machine gun).
-    fast_shots: tuple[Projectile, ...] = ()
     # Explosives running along the floor.
     hazards: tuple[Position, ...] = ()
     # Every non-effect object, including inactive ones (enemies falling from

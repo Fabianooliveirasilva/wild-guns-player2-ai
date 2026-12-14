@@ -89,3 +89,4 @@ Os trechos de jogo são diferentes, então as linhas **não são comparáveis**.
 - 37 golpes sem aviso: 12 de inimigos pulando de meia altura (categoria `07`), 14 de tiros rápidos (categoria `1F`, tipo `$7E1000+4i` = `0x32`).
 - Previsão por "entrada no corpo" (movimento linear, 0,5 s): reprodução das gravações → 15 sem aviso.
 - Tiros rápidos: sinal ruidoso. Com largura 12 px, 21 de 47 golpes avisados com ~93 alarmes (≈ 1 em 4,5 real). Precisa de validação ao vivo.
+- Ao vivo (3 min): com esquiva contra tiros rápidos, 9,2 golpes/min e 52 esquivas (atirando 51% do tempo), contra 8,3 golpes/min e 21 esquivas sem ela. **Desligada**; a previsão de inimigos pulando de meia altura foi mantida. Os tiros rápidos (`1F`/`0x32`) ficam como pista para investigar.

@@ -20,9 +20,6 @@ CHEST_HEIGHT = 40  # pixels above the base where bullets arrive
 HEAD_HEIGHT = 60  # a falling enemy below this touches Annie
 HIT_DX = 20  # a bullet arriving this close to Annie's column hits her
 FALL_DX = 28  # a falling enemy is wider than a bullet
-# Fast shots are a noisy signal: on two recordings ~1 in 4-5 warnings was a
-# real hit (21 of 47 hits warned at this width). Narrow to limit false alarms.
-FAST_DX = 12
 VELOCITY_WINDOW = 0.12  # seconds: falls accelerate, so use recent motion
 DODGE_LEAD = 0.5  # seconds before arrival to start moving
 MIN_VY = 15.0  # pixels/second; slower objects are not incoming bullets
@@ -175,11 +172,6 @@ class Dodger:
                 arrival = reaches_body(tracks[body.slot], annie, FALL_DX)
             if arrival:
                 found.append((*arrival, FALL))
-        for shot in state.fast_shots:  # machine gun, also from the side
-            tracks[shot.slot] = self._track(shot, now)
-            arrival = reaches_body(tracks[shot.slot], annie, FAST_DX)
-            if arrival:
-                found.append((*arrival, BULLET))
         self._tracks = tracks
         for hazard in state.hazards:
             if (

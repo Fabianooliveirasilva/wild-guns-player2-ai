@@ -10,7 +10,6 @@
   "effect_category_bit": "0x08",
   "no_animation_categories": ["0x34"],
   "projectile_category": "0x1e",
-  "fast_projectile": {"category": "0x1f", "type": "0x32"},
   "ground_hazard_category": "0x03",
   "animation_table": "0x1402",
   "object_slots": [4, 63],
