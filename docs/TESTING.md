@@ -104,3 +104,10 @@ Os trechos de jogo são diferentes, então as linhas **não são comparáveis**.
 ### Rolamento (substitui o pulo e o "pulo duplo")
 - As medições anteriores de golpes usaram a transição `0x1E`→`0x1F` como marcador; agora o rolamento também produz `0x1F`, então a contagem deve excluir os momentos de rolamento.
 - Testado por teste unitário; taxa ao vivo com o rolamento ⏳ pendente.
+
+### Ajustes por observação do jogador
+- O gatilho de rolamento "bandido se aproximando" gerava 30 dos 46 rolamentos em 3 min → removido.
+- Bandido da faca: toques contínuos em Y enquanto ele estiver a ≤ 36 px (desiste após 3 s sem pontos).
+- Laço: mira no corpo (-36 px) antes de lançar; mira na cabeça de alvos resistentes: -80, -56, -36, -20.
+- Metralhadora: só rola com 3+ tiros rápidos chegando juntos. Nas gravações: 42% dos alarmes antecederam um golpe (contra 26% com 1 tiro), ~3 rolamentos/min, cobre poucos golpes (8 de 67).
+- Todos ⏳ pendentes de validação ao vivo.

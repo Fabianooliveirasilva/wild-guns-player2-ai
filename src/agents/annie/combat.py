@@ -23,9 +23,10 @@ SHOOT_HOLD = 0.4  # seconds
 # chest of the tall robots.
 AIM_HEIGHTS = (-20, -36, -72, 0)
 BOSS_AIM_HEIGHTS = (0, -20, 20)  # bosses store their centre
-# Tough targets (still alive after LASSO_AFTER) are big robots: aim at the
-# head, as the player advised.
-ROBOT_HEAD = -80
+# Tough targets (still alive after LASSO_AFTER) are usually big robots: try the
+# head first, then lower, keeping whatever earns points.
+ROBOT_HEIGHTS = (-80, -56, -36, -20)
+LASSO_HEIGHT = -36  # thrown at the body; at head height it passed over
 TRY_HEIGHT_FOR = 0.6  # seconds
 GIVE_UP_AFTER = 2.6  # seconds on target with no points: probably not an enemy
 IGNORE_FOR = 4.0
@@ -34,17 +35,15 @@ IGNORE_FOR = 4.0
 # lasso, which holds the target for a few seconds (for sub-bosses and robots).
 TAP = 0.05  # seconds pressed, then the same released
 LASSO_PAUSE = 0.2  # Y released first, so the taps are not plain shots
-MELEE_TAPS = 3
 # Reach measured from the "gun raised" pose ($7E1104 = 0x0A) that appears when
 # she is not shooting and an enemy comes closer than ~24 px.
-MELEE_DX = 24
+MELEE_DX = 36  # start tapping as soon as the enemy is near (player advice)
 MELEE_ABOVE = 90  # knife bandits are stored ~80 px above her base
 MELEE_BELOW = 12
 LASSO_TAPS = 6
 LASSO_AFTER = 2.5  # seconds on a target that is still alive
 LASSO_COOLDOWN = 6.0
-TAP_REST = 0.3  # after a sequence, before another one
-MELEE_TRIES = 2  # bursts without points before a body is ignored (leftovers)
+MELEE_GIVE_UP = 3.0  # seconds of tapping without points: a dead leftover
 MELEE_IGNORE_FOR = 5.0
 
 # Cooperation (pixels). Target costs are added to the crosshair distance.
@@ -88,7 +87,9 @@ class CombatAgent:
         self._last_lasso = float("-inf")
         self._target_since = 0.0
         self.melees = 0
-        self._melee_tries: tuple[int | None, int, int] = (None, 0, 0)
+        self._melee_slot: int | None = None
+        self._melee_start = 0.0
+        self._melee_score = 0
         self._melee_ignored: dict[int, float] = {}
         self.lassos = 0
         self._score = 0
@@ -110,11 +111,9 @@ class CombatAgent:
             return escape
         if now < self._taps_end:
             return self._tap_buttons(now)
-        body = self._enemy_beside(state, now)
-        if body is not None and now >= self._taps_end + TAP_REST:
-            self._count_melee(body, state.annie.score or 0, now)
-            self.melees += 1
-            return self._start_taps(now, MELEE_TAPS, pause=0.0)
+        if self._melee(state, now):
+            pressed = int((now - self._melee_start) / TAP) % 2 == 0
+            return {Action.SHOOT} if pressed else set()
         self.target = self._select_target(state, now)
         walk = self._walk_direction(state, now)
         if walk and self._far_from_clint(state):
@@ -125,9 +124,15 @@ class CombatAgent:
                 return {walk}
             if now - self._target_since < self.tuning.reaction:
                 return {Action.SHOOT}  # still "noticing" the new target
+            throwing = self._lasso_ready(now)
             point = self._aim_point(self.target, now)
+            if throwing and not self.target.is_boss:
+                point = Position(
+                    self.target.position.x,
+                    max(self.target.position.y + LASSO_HEIGHT, 0),
+                )
             directions = aim(state.annie.crosshair, point)
-            if not directions and self._lasso_ready(now):
+            if not directions and throwing:
                 self._last_lasso = now
                 self.lassos += 1
                 return self._start_taps(now, LASSO_TAPS, pause=LASSO_PAUSE)
@@ -154,6 +159,23 @@ class CombatAgent:
             return False
         return self.target.is_boss or now - self._target_since >= LASSO_AFTER
 
+    def _melee(self, state: GameState, now: float) -> bool:
+        """Whether to keep tapping SHOOT at an enemy that is close."""
+        body = self._enemy_beside(state, now)
+        if body is None:
+            self._melee_slot = None
+            return False
+        score = state.annie.score or 0
+        if body.slot != self._melee_slot:
+            self._melee_slot, self._melee_start = body.slot, now
+            self._melee_score, self.melees = score, self.melees + 1
+        elif score > self._melee_score:
+            self._melee_score, self._melee_start = score, now
+        elif now - self._melee_start > MELEE_GIVE_UP:
+            self._melee_ignored[body.slot] = now + MELEE_IGNORE_FOR
+            return False
+        return True
+
     def _enemy_beside(self, state: GameState, now: float) -> Projectile | None:
         """A body within reach. Knife bandits next to her have an inactive
         animation counter, so they are not in state.enemies (recorded)."""
@@ -168,17 +190,6 @@ class CombatAgent:
             ):
                 return body
         return None
-
-    def _count_melee(self, body: Projectile, score: int, now: float) -> None:
-        """Ignore a body after bursts that earn nothing (dead leftovers)."""
-        slot, tries, start_score = self._melee_tries
-        if slot != body.slot or score > start_score:
-            self._melee_tries = (body.slot, 1, score)
-        elif tries + 1 > MELEE_TRIES:
-            self._melee_ignored[body.slot] = now + MELEE_IGNORE_FOR
-            self._melee_tries = (None, 0, score)
-        else:
-            self._melee_tries = (slot, tries + 1, start_score)
 
     def _select_target(self, state: GameState, now: float) -> Enemy | None:
         bullets = [
@@ -244,9 +255,10 @@ class CombatAgent:
             tried = int((now - self._on_target_since) / TRY_HEIGHT_FOR)
         if target.is_bullet:
             return target.position
-        if not target.is_boss and now - self._target_since >= LASSO_AFTER:
-            return Position(target.position.x, max(target.position.y + ROBOT_HEAD, 0))
+        tough = now - self._target_since >= LASSO_AFTER
         heights = BOSS_AIM_HEIGHTS if target.is_boss else AIM_HEIGHTS
+        if tough and not target.is_boss:
+            heights = ROBOT_HEIGHTS
         offset = heights[(self._height + tried) % len(heights)]
         return Position(target.position.x, max(target.position.y + offset, 0))
 

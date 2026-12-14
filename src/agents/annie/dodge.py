@@ -3,8 +3,7 @@
 The dodge (told by the player, measured in the game): with SHOOT held, a
 direction plus one JUMP press makes a low roll to that side (~80 px, ~0.4 s,
 invulnerable: Annie's category turns 0x1F). Without SHOOT held, JUMP is a
-tall jump with no protection. Every threat is answered with the roll,
-including knife bandits closing in.
+tall jump with no protection. The roll is used only to escape something.
 """
 
 from __future__ import annotations
@@ -31,8 +30,6 @@ JUMP_PRESS = (0.06, 0.14)
 ROLL_FOR = 0.55
 BLOCKED_AFTER = 0.35  # seconds without moving once the roll has started: wall
 WALL_DX = 30  # this close to a known wall there is no room to escape
-KNIFE_DX = 40  # a body closing in this near is about to strike
-KNIFE_MIN_SPEED = 20.0  # pixels/second towards her; leftovers stand still
 
 PICKUP_DX = 10  # bomb this close is under her feet
 PICKUP_TAPS = ((0.0, 0.05), (0.10, 0.15))  # SHOOT pressed during these
@@ -42,7 +39,10 @@ BOMB_THREATS = 3  # bullets arriving together that justify a bomb
 BOMB_PRESS = 0.1
 BOMB_COOLDOWN = 8.0
 
-BULLET, FLOOR, FALL, KNIFE = "bullet", "floor", "fall", "knife"
+# Machine gun: single fast shots are a noisy signal, so only a burst counts
+# (measured: 42% of burst alarms preceded a hit, against 26% for one shot).
+BURST_SHOTS = 3
+BULLET, FLOOR, FALL = "bullet", "floor", "fall"
 Threat = tuple[float, float, str]  # seconds to arrival, x, kind
 Track = list[tuple[float, Position]]
 OPPOSITE = {Action.LEFT: Action.RIGHT, Action.RIGHT: Action.LEFT}
@@ -167,8 +167,15 @@ class Dodger:
                 arrival = reaches_body(tracks[body.slot], annie, FALL_DX)
             if arrival:
                 found.append((*arrival, FALL))
-            elif closing_in(tracks[body.slot], annie):
-                found.append((0.0, body.position.x, KNIFE))
+
+        burst = []
+        for shot in state.fast_shots:
+            tracks[shot.slot] = self._track(shot, now)
+            arrival = reaches_body(tracks[shot.slot], annie, HIT_DX)
+            if arrival:
+                burst.append((*arrival, BULLET))
+        if len(burst) >= BURST_SHOTS:
+            found.append(min(burst))  # one escape, not a bomb, for the burst
         self._tracks = tracks
         for hazard in state.hazards:
             if (
@@ -190,17 +197,6 @@ class Dodger:
         if previous and not samples:
             samples = [previous[-1]]
         return samples + [(now, position)]
-
-
-def closing_in(track: Track, annie: Position) -> bool:
-    """A body near her height that is moving towards her: a knife attack."""
-    (first_time, first), (last_time, last) = track[0], track[-1]
-    age = last_time - first_time
-    gap = annie.x - last.x
-    if age < MIN_TRACK or abs(gap) > KNIFE_DX or not -12 <= annie.y - last.y <= 90:
-        return False
-    speed = (last.x - first.x) / age
-    return abs(speed) >= KNIFE_MIN_SPEED and speed * gap > 0
 
 
 def descending(track: Track) -> bool:

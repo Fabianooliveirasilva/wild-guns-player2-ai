@@ -64,18 +64,28 @@ def test_rolls_away_from_a_bomb_at_her_feet():
     assert dodger.decide(frame, 0.08) == {Action.SHOOT, Action.RIGHT, Action.JUMP}
 
 
-def test_rolls_away_from_a_body_closing_in():
+def test_does_not_roll_because_an_enemy_walks_up_to_her():
     dodger = Dodger()
     for frame in range(30):
-        frame_state = state()
-        x = 130 + 2 * frame  # knife bandit walking at her
+        x = 130 + 2 * frame  # knife bandit: hit it, do not roll
         frame_state = GameState(
-            annie=frame_state.annie, bodies=(Projectile(12, Position(x, 110)),)
+            annie=state().annie, bodies=(Projectile(12, Position(x, 110)),)
         )
-        if dodger.decide(frame_state, frame / 60):
-            assert ANNIE.x - 40 <= x < ANNIE.x
-            return
-    raise AssertionError("no escape")
+        assert dodger.decide(frame_state, frame / 60) is None
+
+
+def test_rolls_only_from_a_burst_of_fast_shots():
+    for count, expected in ((2, False), (3, True)):
+        dodger = Dodger()
+        rolled = False
+        for frame in range(20):
+            shots = tuple(
+                Projectile(50 + i, Position(60 + 6 * frame - 8 * i, 130 + 6 * i))
+                for i in range(count)
+            )
+            frame_state = GameState(annie=state().annie, fast_shots=shots)
+            rolled = rolled or dodger.decide(frame_state, frame / 60) is not None
+        assert rolled is expected, count
 
 
 def test_ignores_a_body_standing_near_her():

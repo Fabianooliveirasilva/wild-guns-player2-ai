@@ -3,7 +3,7 @@ from agents.annie.combat import (
     REPOSITION_EVERY,
     REPOSITION_FOR,
     LASSO_AFTER,
-    MELEE_TRIES,
+    MELEE_GIVE_UP,
     SHOOT_HOLD,
     TRY_HEIGHT_FOR,
     CombatAgent,
@@ -183,13 +183,13 @@ def test_short_spaced_steps_when_too_close_during_combat():
     assert agent.decide(close, REPOSITION_EVERY + 0.1) in ({Action.LEFT}, {Action.RIGHT})
 
 
-def test_gun_butt_is_three_quick_taps():
+def test_keeps_tapping_while_the_enemy_is_close():
     agent = CombatAgent()
-    frame = coop([(10, 170, 104)], annie_x=160, annie_y=182)  # knife bandit
+    frame = coop([(10, 180, 104)], annie_x=160, annie_y=182)  # knife bandit
     pressed = [
-        Action.SHOOT in agent.decide(frame, 0.01 + step * 0.05) for step in range(6)
+        Action.SHOOT in agent.decide(frame, 0.01 + step * 0.05) for step in range(20)
     ]
-    assert pressed == [True, False, True, False, True, False]
+    assert pressed == [True, False] * 10
     assert agent.melees == 1
 
 
@@ -203,10 +203,10 @@ def test_lasso_on_a_target_still_alive_after_a_while():
 
     for step in range(int(LASSO_AFTER * 10)):
         assert Action.SHOOT in agent.decide(on_target(step), step / 10)
-    # still alive: the crosshair goes up to the head, then the lasso
-    head = PlayerState(body=frame.annie.body, crosshair=Position(200, 20), score=99)
-    at_head = GameState(clint=frame.clint, annie=head, enemies=frame.enemies)
-    assert agent.decide(at_head, LASSO_AFTER + 0.1) == set()  # pause, then taps
+    # still alive: the crosshair goes to the body, then the lasso
+    body = PlayerState(body=frame.annie.body, crosshair=Position(200, 64), score=99)
+    on_body = GameState(clint=frame.clint, annie=body, enemies=frame.enemies)
+    assert agent.decide(on_body, LASSO_AFTER + 0.1) == set()  # pause, then taps
     assert agent.lassos == 1
 
 
@@ -247,9 +247,9 @@ def test_no_gun_butt_against_a_bomb_on_the_floor():
 def test_ignores_a_leftover_body_that_earns_no_points():
     agent = CombatAgent()
     frame = coop([(8, 170, 160)], annie_x=160, annie_y=182)
-    for step in range(60):  # 3 seconds beside a body that never gives points
+    for step in range(int(MELEE_GIVE_UP * 20) + 4):
         agent.decide(frame, step / 20)
-    assert agent.melees == MELEE_TRIES + 1
+    assert 8 in agent._melee_ignored
 
 
 def test_aims_at_the_head_of_a_tough_target():
