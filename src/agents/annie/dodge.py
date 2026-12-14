@@ -91,9 +91,13 @@ class Dodger:
         threat = min(threats)
         _, x, kind = threat
         away = Action.LEFT if x >= annie.x else Action.RIGHT
-        if kind == FLOOR and self._near_wall(away, annie.x):
-            if abs(x - annie.x) > PICKUP_DX:
-                return set()  # cornered: stand still until it reaches her feet
+        # Cornered with a bomb already under her feet: pick it up and throw it.
+        # Otherwise roll; she is invulnerable, so never stand waiting.
+        if (
+            kind == FLOOR
+            and self._near_wall(away, annie.x)
+            and abs(x - annie.x) <= PICKUP_DX
+        ):
             self._start, self._duration, self._picking = now, PICKUP_FOR, True
             self.pickups += 1
             return self._pickup_buttons(0.0)

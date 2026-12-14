@@ -37,14 +37,15 @@ TAP = 0.05  # seconds pressed, then the same released
 LASSO_PAUSE = 0.2  # Y released first, so the taps are not plain shots
 # Reach measured from the "gun raised" pose ($7E1104 = 0x0A) that appears when
 # she is not shooting and an enemy comes closer than ~24 px.
-MELEE_DX = 36  # start tapping as soon as the enemy is near (player advice)
+MELEE_DX = 28  # the reach measured was ~24
 MELEE_ABOVE = 90  # knife bandits are stored ~80 px above her base
 MELEE_BELOW = 12
+AIRBORNE_Y = 175  # her base is ~182 on the floor; no gun butt mid-jump
 LASSO_TAPS = 6
 LASSO_AFTER = 2.5  # seconds on a target that is still alive
 LASSO_COOLDOWN = 6.0
-MELEE_GIVE_UP = 3.0  # seconds of tapping without points: a dead leftover
-MELEE_IGNORE_FOR = 5.0
+MELEE_GIVE_UP = 1.2  # seconds tapping without points, then shoot normally
+MELEE_IGNORE_FOR = 3.0
 
 # Cooperation (pixels). Target costs are added to the crosshair distance.
 THREAT_DX = 40  # an enemy this close to Clint's column threatens him
@@ -162,7 +163,7 @@ class CombatAgent:
     def _melee(self, state: GameState, now: float) -> bool:
         """Whether to keep tapping SHOOT at an enemy that is close."""
         body = self._enemy_beside(state, now)
-        if body is None:
+        if body is None or state.annie.body.y < AIRBORNE_Y:
             self._melee_slot = None
             return False
         score = state.annie.score or 0

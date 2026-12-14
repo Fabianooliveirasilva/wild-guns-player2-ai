@@ -116,13 +116,18 @@ def test_uses_a_bomb_only_against_several_bullets():
     assert Action.BOMB not in fly(Dodger(), *paths, bombs=0)[0]
 
 
-def test_cornered_waits_for_the_bomb_and_picks_it_up():
+def test_cornered_rolls_instead_of_waiting_for_a_bomb():
     dodger = Dodger()
     dodger._walls[Action.RIGHT] = ANNIE.x  # right screen edge
-    rolling = state(hazards=(Position(170, 178),))
-    assert dodger.decide(rolling, 0) == set()  # waits
+    near = state(hazards=(Position(170, 178),))
+    assert dodger.decide(near, 0) == {Action.SHOOT}  # starts rolling at once
+
+
+def test_cornered_picks_up_a_bomb_under_her_feet():
+    dodger = Dodger()
+    dodger._walls[Action.RIGHT] = ANNIE.x
     at_feet = state(hazards=(Position(195, 178),))
-    taps = [dodger.decide(at_feet, t) for t in (0.5, 0.57, 0.62, 0.67)]
+    taps = [dodger.decide(at_feet, t) for t in (0.0, 0.07, 0.12, 0.17)]
     assert taps == [{Action.SHOOT}, set(), {Action.SHOOT}, set()]
     assert dodger.pickups == 1
 
