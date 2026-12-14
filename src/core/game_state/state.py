@@ -30,6 +30,8 @@ class Enemy:
     is_boss: bool = False
     # An enemy bullet; slow ones can be shot down (fills the special gauge).
     is_bullet: bool = False
+    # The walking turret robot: worth a lasso as soon as it is seen.
+    is_robot: bool = False
 
 
 @dataclass(frozen=True)

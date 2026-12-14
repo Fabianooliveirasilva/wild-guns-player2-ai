@@ -143,6 +143,8 @@ Placar: 24 bits em `$7E1FD0` (Clint) e `$7E1FD4` (Annie), guardado dividido por 
 - **Esquiva (rolamento), dica do jogador, medida no jogo:** com Y apertado, direção + um toque em B = rolamento baixo (sobe 12 px, ~0,4 s, ~80 px para o lado), invencível (categoria da Annie vira `0x1F`). Sem Y, o B é um pulo alto (69 px) sem proteção. Por isso, `0x1F` também ocorre no rolamento, não só ao ser atingida.
 - Ainda há ataques não identificados (ver TESTING.md).
 
+Robô (torre que anda, fase do restaurante): categoria `0x24` com tipo `0x8E` em `$7E1000+4i`; base no chão (Y 160), ~50 px de altura. Recebe o laço assim que a mira chega nele.
+
 ## 7. O que já está comprovado e o que depende de experimento
 - **Comprovado (por documentação):** existência do NCI e do `READ_CORE_MEMORY`; existência do Network RetroPad por usuário; mapeamento padrão Y/B/X; ViGEm encerrado.
 - **Depende de experimento:** formato do pacote do Network RetroPad; mapa de memória do Snes9x; endereços de RAM do Wild Guns; esquiva e laço; latência.

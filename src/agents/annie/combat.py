@@ -26,6 +26,10 @@ BOSS_AIM_HEIGHTS = (0, -20, 20)  # bosses store their centre
 # Tough targets (still alive after LASSO_AFTER) are usually big robots: try the
 # head first, then lower, keeping whatever earns points.
 ROBOT_HEIGHTS = (-80, -56, -36, -20)
+# The turret robot is short: it spans ~50 px above its base (seen on screen).
+TURRET_HEIGHTS = (-40, -24, -56)
+ROBOT_BONUS = 100  # target cost: deal with the turret robot first
+ROBOT_LASSO_COOLDOWN = 6.0
 LASSO_HEIGHT = -36  # thrown at the body; at head height it passed over
 TRY_HEIGHT_FOR = 0.6  # seconds
 GIVE_UP_AFTER = 2.6  # seconds on target with no points: probably not an enemy
@@ -160,7 +164,11 @@ class CombatAgent:
         return {Action.SHOOT} if pressed else set()
 
     def _lasso_ready(self, now: float) -> bool:
-        if self.target is None or now - self._last_lasso < LASSO_COOLDOWN:
+        if self.target is None:
+            return False
+        if self.target.is_robot:  # as soon as the crosshair is on it
+            return now - self._last_lasso >= ROBOT_LASSO_COOLDOWN
+        if now - self._last_lasso < LASSO_COOLDOWN:
             return False
         if self.target.is_bullet:
             return False
@@ -266,7 +274,9 @@ class CombatAgent:
             return target.position
         tough = now - self._target_since >= LASSO_AFTER
         heights = BOSS_AIM_HEIGHTS if target.is_boss else AIM_HEIGHTS
-        if tough and not target.is_boss:
+        if target.is_robot:
+            heights = TURRET_HEIGHTS
+        elif tough and not target.is_boss:
             heights = ROBOT_HEIGHTS
         offset = heights[(self._height + tried) % len(heights)]
         return Position(target.position.x, max(target.position.y + offset, 0))
@@ -328,6 +338,8 @@ def cost(enemy: Enemy, state: GameState, cooperation: float = 1.0) -> float:
         value += CLAIMED_PENALTY * cooperation
     if enemy.is_bullet:
         value -= BULLET_BONUS
+    if enemy.is_robot:
+        value -= ROBOT_BONUS
     return value
 
 

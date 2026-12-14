@@ -57,6 +57,17 @@ def test_vertically_scrolled_stage_is_valid():
     assert state.annie.body == Position(180, 692)
 
 
+def test_the_turret_robot_is_recognised():
+    block = bytearray(make_block(FRAME))
+    for slot, kind in ((8, 0x8E), (9, 0x3C)):
+        set_position(block, slot, 200, 160)
+        put(block, HP + 4 * slot, 3)
+        block[CATEGORY + 4 * slot] = 0x24
+        block[CATEGORY - 2 + 4 * slot] = kind
+    enemies = StateReader(FakeNci(bytes(block))).read().enemies
+    assert [e.is_robot for e in enemies] == [True, False]
+
+
 def test_score_is_stored_divided_by_ten():
     block = bytearray(make_block(FRAME))
     block[0x1FD4 - START : 0x1FD7 - START] = (16758).to_bytes(3, "little")

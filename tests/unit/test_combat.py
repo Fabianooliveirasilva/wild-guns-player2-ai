@@ -254,3 +254,15 @@ def test_no_lasso_on_a_target_that_gives_no_points():
     for step in range(int(LASSO_AFTER * 20)):
         agent.decide(frame, step / 10)
     assert agent.lassos == 0
+
+
+def test_lassoes_the_robot_as_soon_as_the_crosshair_is_on_it():
+    agent = CombatAgent()
+    robot = Enemy(8, Position(150, 120), is_robot=True)
+    frame = GameState(
+        clint=PlayerState(body=Position(220, FLOOR)),
+        annie=PlayerState(body=Position(300, FLOOR), crosshair=Position(150, 80)),
+        enemies=(Enemy(10, Position(152, 100)), robot),
+    )
+    assert agent.decide(frame, 0) == set()  # pause, then the lasso taps
+    assert agent.target.slot == 8 and agent.lassos == 1

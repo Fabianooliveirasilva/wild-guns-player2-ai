@@ -38,6 +38,8 @@ class StateReader:
         self._projectile = int(data["projectile_category"], 16)
         fast = data["fast_projectile"]
         self._fast_shot = (int(fast["category"], 16), int(fast["type"], 16))
+        robot = data["robot"]
+        self._robot = (int(robot["category"], 16), int(robot["type"], 16))
         self._animation_table = int(data["animation_table"], 16)
         first, last = data["object_slots"]
         self._object_slots = range(first, last + 1)
@@ -82,7 +84,15 @@ class StateReader:
             position = self._position(block, slot)
             active = counter not in INACTIVE_COUNTER or category in self._no_animation
             if active and position is not None:
-                enemies.append(Enemy(slot, position, category in self._no_animation))
+                kind = block[self._category_table - 2 + slot * self._slot_size - self._start]
+                enemies.append(
+                    Enemy(
+                        slot,
+                        position,
+                        category in self._no_animation,
+                        is_robot=(category, kind) == self._robot,
+                    )
+                )
         return tuple(enemies)
 
     def _projectiles(self, block: bytes) -> tuple[Projectile, ...]:
