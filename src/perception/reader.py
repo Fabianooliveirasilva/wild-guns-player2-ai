@@ -76,6 +76,8 @@ class StateReader:
             category = block[self._category_table + slot * self._slot_size - self._start]
             if category & self._effect_bit:  # bullets, explosions, warnings
                 continue
+            if category == self._ground_hazard:  # a bomb, not an enemy
+                continue
             offset = self._animation_table + slot * self._slot_size - self._start
             counter = int.from_bytes(block[offset : offset + 2], "little")
             position = self._position(block, slot)

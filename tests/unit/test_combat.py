@@ -166,9 +166,11 @@ def test_takes_only_short_spaced_steps_during_combat():
     assert agent.decide(far, REPOSITION_EVERY + 0.1) == {Action.LEFT}
 
 
-def test_taps_shoot_against_an_enemy_beside_her():
+def test_gun_butt_is_bursts_of_three_taps():
     agent = CombatAgent()
     frame = coop([(10, 180, 180)], annie_x=160)
-    pressed = [Action.SHOOT in agent.decide(frame, step * 0.05) for step in range(4)]
-    assert pressed == [True, False, True, False]
-    assert all(agent.decide(frame, t) <= {Action.SHOOT} for t in (0.01, 0.07))
+    pressed = [
+        Action.SHOOT in agent.decide(frame, 0.01 + step * 0.05) for step in range(12)
+    ]
+    assert pressed[:6] == [True, False, True, False, True, False]
+    assert not any(pressed[6:12])  # pause between bursts

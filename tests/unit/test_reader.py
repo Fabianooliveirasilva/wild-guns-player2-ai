@@ -88,6 +88,7 @@ def test_enemies_are_live_non_effect_objects():
         (32, 120, 4, 0x1E),  # projectile
         (40, 60, 1, 0x0F),  # effect
         (41, 120, 0xFFFF, 0x34),  # boss dome
+        (42, 130, 3, 0x03),  # bomb on the floor
     ]
     for slot, x, hp, category in objects:
         set_position(block, slot, x, 96)
@@ -96,7 +97,7 @@ def test_enemies_are_live_non_effect_objects():
     enemies = StateReader(FakeNci(bytes(block))).read().enemies
     assert [e.is_boss for e in enemies] == [False, False, True]
     bodies = StateReader(FakeNci(bytes(block))).read().bodies
-    assert [b.slot for b in bodies] == [8, 13, 15, 19]  # all but effects/boss
+    assert [b.slot for b in bodies] == [8, 13, 15, 19, 42]  # all but effects/boss
     assert [(e.slot, e.position) for e in enemies] == [
         (8, Position(210, 96)),
         (19, Position(275, 96)),

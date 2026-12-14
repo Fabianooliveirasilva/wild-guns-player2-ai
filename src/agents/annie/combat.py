@@ -24,11 +24,14 @@ BOSS_AIM_HEIGHTS = (0, -20, 20)  # bosses store their centre
 TRY_HEIGHT_FOR = 0.6  # seconds
 GIVE_UP_AFTER = 2.6  # seconds on target with no points: probably not an enemy
 IGNORE_FOR = 4.0
-# Enemies that reach Annie's floor (the knife bandits) are hit with the gun
-# butt by tapping SHOOT quickly (told by the player).
-MELEE_DX = 40
+# Enemies right beside Annie (the knife bandits) are hit with the gun butt:
+# 2-3 quick SHOOT taps (told by the player). Endless taps would be read as
+# something else, so taps come in bursts.
+MELEE_DX = 32  # a knife bandit was recorded stabbing from 29 px
 MELEE_DY = 12
 MELEE_TAP = 0.05  # seconds pressed, then the same released
+MELEE_TAPS = 3
+MELEE_PAUSE = 0.3  # seconds between bursts
 
 # Cooperation (pixels). Target costs are added to the crosshair distance.
 THREAT_DX = 40  # an enemy this close to Clint's column threatens him
@@ -46,6 +49,7 @@ class CombatAgent:
     def __init__(self) -> None:
         self.target: Enemy | None = None
         self.dodger = Dodger()
+        self._melee_start = float("-inf")
         self._score = 0
         self._height = 0  # index in the aim heights; kept while it earns points
         self._on_target_since: float | None = None
@@ -64,7 +68,10 @@ class CombatAgent:
         if escape is not None:
             return escape
         if self._enemy_beside(state):
-            pressed = int(now / MELEE_TAP) % 2 == 0
+            if now - self._melee_start > 2 * MELEE_TAP * MELEE_TAPS + MELEE_PAUSE:
+                self._melee_start = now
+            phase = int((now - self._melee_start) / MELEE_TAP)
+            pressed = phase < 2 * MELEE_TAPS and phase % 2 == 0
             return {Action.SHOOT} if pressed else set()
         self.target = self._select_target(state, now)
         walk = self._walk_direction(state, now)
