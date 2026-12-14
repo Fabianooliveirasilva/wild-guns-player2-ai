@@ -2,11 +2,12 @@
 
 While SHOOT is held the D-pad moves only the crosshair; when it is released
 the D-pad also walks Annie, so the agent alternates between both modes.
-Jumping and dodging need threat detection and are left for Phase 5.
+Escaping bullets (dodge.py) comes before everything else.
 """
 
 from __future__ import annotations
 
+from agents.annie.dodge import Dodger
 from controllers.input_mapping.snes import Action
 from core.game_state.state import Enemy, GameState, Position
 
@@ -39,6 +40,7 @@ STUCK_AFTER = 0.5  # seconds walking without moving: screen edge
 class CombatAgent:
     def __init__(self) -> None:
         self.target: Enemy | None = None
+        self.dodger = Dodger()
         self._score = 0
         self._height = 0  # index in the aim heights; kept while it earns points
         self._on_target_since: float | None = None
@@ -53,6 +55,9 @@ class CombatAgent:
         if not state.is_valid:
             self.target = None
             return set()
+        escape = self.dodger.decide(state, now)
+        if escape is not None:
+            return escape
         self.target = self._select_target(state, now)
         walk = self._walk_direction(state, now)
         if self.target:

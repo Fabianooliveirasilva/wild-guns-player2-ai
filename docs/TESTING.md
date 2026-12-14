@@ -61,3 +61,12 @@ Ferramenta: `scripts/run_annie.py`, com os cheats de invencibilidade ligados.
 | Não disputa o alvo do Clint | ⚠️ só teste unitário | |
 | Não atrapalha a movimentação | ⏳ avaliação do usuário | |
 | Alterna combate e sobrevivência | ⏳ Fase 5 | |
+
+## Fase 5 — sobrevivência (parcial), sem invencibilidade da Annie
+| Versão do desvio | Golpes | Alertas | Observação |
+|---|---|---|---|
+| Só balas, pulo duplo | 1 em 90 s não previsto | 1 | não via o explosivo de chão |
+| Balas e explosivo, pulo duplo | 3 | 15–17 | os 3 após alerta: fugiu para a parede ou foi atingida no ar |
+| Andar para balas, pular explosivo, aprende paredes | 2 em ~1,9 min | 1 | os 2 golpes **não foram previstos** (ataques desconhecidos) |
+
+Os trechos de jogo são diferentes, então as linhas **não são comparáveis**. Taxa de detecção ainda não medida. Bomba: só teste unitário.

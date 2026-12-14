@@ -31,10 +31,21 @@ class Enemy:
 
 
 @dataclass(frozen=True)
+class Projectile:
+    """Bullet candidate; only those that move towards a player are dangerous."""
+
+    slot: int
+    position: Position
+
+
+@dataclass(frozen=True)
 class GameState:
     clint: PlayerState = PlayerState()
     annie: PlayerState = PlayerState()
     enemies: tuple[Enemy, ...] = ()
+    projectiles: tuple[Projectile, ...] = ()
+    # Explosives running along the floor.
+    hazards: tuple[Position, ...] = ()
 
     @property
     def is_valid(self) -> bool:

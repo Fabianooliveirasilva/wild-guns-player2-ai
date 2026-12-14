@@ -66,7 +66,8 @@ def main() -> None:
         f"Stopped. {elapsed:.1f}s, {frames / elapsed:.0f} decisions/s, "
         f"shooting {100 * shooting / max(frames, 1):.0f}% of the time, "
         f"{len({slot for slot, _ in targets})} object slots targeted, "
-        f"Annie score +{(last_score or 0) - (first_score or 0)}."
+        f"Annie score +{(last_score or 0) - (first_score or 0)}, "
+        f"{agent.dodger.escapes} dodges."
     )
 
 

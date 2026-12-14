@@ -1,6 +1,12 @@
 # Changelog
 
-## [Não lançado] — Fase 4
+## [Não lançado] — Fase 5 (parcial)
+### Adicionado
+- Previsão de balas e explosivos de chão, com desvio (`src/agents/annie/dodge.py`).
+- Uso de bomba contra várias ameaças simultâneas.
+- Gravação quadro a quadro (`scripts/record.py`).
+
+## Fase 4
 ### Adicionado
 - Prioridade para inimigos perto do Clint, sem disputar o alvo da mira dele.
 - Acompanhamento do Clint com passos curtos durante o combate.

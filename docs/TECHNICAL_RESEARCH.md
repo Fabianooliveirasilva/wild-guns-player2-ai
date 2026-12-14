@@ -132,6 +132,13 @@ Demais objetos (4 a 63; um sub-chefe foi visto no objeto 7): inimigos, balas, ex
 
 Placar: 24 bits em `$7E1FD0` (Clint) e `$7E1FD4` (Annie), guardado dividido por 10. É o sinal de acerto usado pela IA.
 
+## 6.3. Sobrevivência (Fase 5, medido no jogo)
+- Balas inimigas: categoria `0x1E` em movimento; linha reta; cerca de 1,1 s do disparo ao impacto, a uns 40 px acima da base da Annie.
+- Explosivo que corre pelo chão: categoria `0x03`.
+- Golpe recebido: a categoria do objeto 1 passa de `0x1E` para `0x1F`, com arremesso (o Y sobe).
+- Andar: ~112 px/s. Pulo: sobe 69 px, ~0,75 s no ar. Segundo B: pulo duplo (até 108 px, ~1,2 s). **Não há invencibilidade observada**; não serve como esquiva.
+- Ainda há ataques não identificados (ver TESTING.md).
+
 ## 7. O que já está comprovado e o que depende de experimento
 - **Comprovado (por documentação):** existência do NCI e do `READ_CORE_MEMORY`; existência do Network RetroPad por usuário; mapeamento padrão Y/B/X; ViGEm encerrado.
 - **Depende de experimento:** formato do pacote do Network RetroPad; mapa de memória do Snes9x; endereços de RAM do Wild Guns; esquiva e laço; latência.
