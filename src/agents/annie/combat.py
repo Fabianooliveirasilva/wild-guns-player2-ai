@@ -93,6 +93,8 @@ class CombatAgent:
             return self._start_taps(now, MELEE_TAPS, pause=0.0)
         self.target = self._select_target(state, now)
         walk = self._walk_direction(state, now)
+        if walk and self._far_from_clint(state):
+            return {walk}  # dodges pushed her away (often into a corner): go back
         if self.target:
             self._last_target_time = now
             if walk and self._stepping(now):
@@ -237,6 +239,10 @@ class CombatAgent:
             self._walk_side = -self._walk_side
             self._walk_since = now
         return Action.RIGHT if self._walk_side > 0 else Action.LEFT
+
+    def _far_from_clint(self, state: GameState) -> bool:
+        clint = state.clint.body
+        return clint is not None and abs(state.annie.body.x - clint.x) > MAX_SPACING
 
     def _stepping(self, now: float) -> bool:
         """During combat, walk only in short, spaced steps."""

@@ -167,12 +167,20 @@ def test_follows_clint_when_far_away():
     assert CombatAgent().decide(coop([], clint_x=40, annie_x=240), 10) == {Action.LEFT}
 
 
-def test_takes_only_short_spaced_steps_during_combat():
+def test_goes_back_to_clint_even_during_combat_when_far():
     agent = CombatAgent()
     far = coop([(10, 200, 100)], clint_x=40, annie_x=240)
     assert agent.decide(far, 0) == {Action.LEFT}
-    assert Action.SHOOT in agent.decide(far, REPOSITION_FOR + 0.1)
-    assert agent.decide(far, REPOSITION_EVERY + 0.1) == {Action.LEFT}
+    assert agent.decide(far, 1.0) == {Action.LEFT}
+
+
+def test_short_spaced_steps_when_too_close_during_combat():
+    agent = CombatAgent()
+    close = coop([(10, 100, 100)], clint_x=230, annie_x=240)
+    assert agent.decide(close, 0) == {Action.RIGHT}
+    assert Action.SHOOT in agent.decide(close, REPOSITION_FOR + 0.1)
+    # another short step (she never moves in this test, so it may turn around)
+    assert agent.decide(close, REPOSITION_EVERY + 0.1) in ({Action.LEFT}, {Action.RIGHT})
 
 
 def test_gun_butt_is_three_quick_taps():
