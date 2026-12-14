@@ -111,3 +111,4 @@ Os trechos de jogo são diferentes, então as linhas **não são comparáveis**.
 - Laço: mira no corpo (-36 px) antes de lançar; mira na cabeça de alvos resistentes: -80, -56, -36, -20.
 - Metralhadora: só rola com 3+ tiros rápidos chegando juntos. Nas gravações: 42% dos alarmes antecederam um golpe (contra 26% com 1 tiro), ~3 rolamentos/min, cobre poucos golpes (8 de 67).
 - Todos ⏳ pendentes de validação ao vivo.
+- Rolamento contra o bandido da faca vinha da regra de queda: agora só rola com descida rápida (≥150 px/s); a regra de "pulo de meia altura" foi removida. Nas gravações da fase da faca os alarmes de queda foram de 6-7 para 0.

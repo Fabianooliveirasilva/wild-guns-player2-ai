@@ -140,15 +140,11 @@ def test_learns_the_wall_while_rolling():
     assert dodger._walls.get(Action.RIGHT) == ANNIE.x
 
 
-def test_escapes_an_enemy_jumping_at_her_from_mid_height():
+def test_does_not_roll_from_a_bandit_coming_down_slowly():
     dodger = Dodger()
-    for frame in range(30):
-        x, y = 150 + 2 * frame, 140 + frame  # jumps in from the left
+    for frame in range(60):  # about 60 px/s down, towards her
         frame_state = GameState(
-            annie=PlayerState(body=ANNIE, crosshair=Position(100, 80)),
-            bodies=(Projectile(12, Position(x, y)),),
+            annie=state().annie,
+            bodies=(Projectile(12, Position(150 + frame, 100 + frame)),),
         )
-        if dodger.decide(frame_state, frame / 60):
-            assert x < ANNIE.x - 10
-            return
-    raise AssertionError("no escape")
+        assert dodger.decide(frame_state, frame / 60) is None

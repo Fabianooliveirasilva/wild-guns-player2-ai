@@ -13,6 +13,8 @@ from core.game_state.state import GameState, Position, Projectile
 
 CHEST_HEIGHT = 40  # pixels above the base where bullets arrive
 HEAD_HEIGHT = 60  # a falling enemy below this touches Annie
+# Slower bodies are walking or jumping knife bandits: hit them, do not roll.
+MIN_FALL_VY = 150.0  # pixels/second
 HIT_DX = 20  # a bullet arriving this close to Annie's column hits her
 FALL_DX = 28  # a falling enemy is wider than a bullet
 VELOCITY_WINDOW = 0.12  # seconds: falls accelerate, so use recent motion
@@ -160,15 +162,11 @@ class Dodger:
             arrival = predict(tracks[bullet.slot], annie, now, CHEST_HEIGHT)
             if arrival:
                 found.append((*arrival, BULLET))
-        for body in state.bodies:  # enemies falling or jumping onto her
+        for body in state.bodies:  # enemies falling onto her
             tracks[body.slot] = self._track(body, now)
-            arrival = predict(tracks[body.slot], annie, now, HEAD_HEIGHT, FALL_DX)
-            if (  # jumping at her from mid height (walkers are for the gun butt)
-                arrival is None
-                and body.position.y > annie.y - HEAD_HEIGHT
-                and descending(tracks[body.slot])
-            ):
-                arrival = reaches_body(tracks[body.slot], annie, FALL_DX)
+            arrival = predict(
+                tracks[body.slot], annie, now, HEAD_HEIGHT, FALL_DX, MIN_FALL_VY
+            )
             if arrival:
                 found.append((*arrival, FALL))
 
@@ -234,7 +232,12 @@ def reaches_body(
 
 
 def predict(
-    track: Track, annie: Position, now: float, height: int, reach: int = HIT_DX
+    track: Track,
+    annie: Position,
+    now: float,
+    height: int,
+    reach: int = HIT_DX,
+    min_vy: float = MIN_VY,
 ) -> tuple[float, float] | None:
     """When and where something moving down crosses `height` above Annie."""
     (first_time, first), (_, last) = track[0], track[-1]
@@ -242,7 +245,7 @@ def predict(
     if age < MIN_TRACK:
         return None
     vx, vy = (last.x - first.x) / age, (last.y - first.y) / age
-    if vy < MIN_VY:
+    if vy < min_vy:
         return None
     seconds = (annie.y - height - last.y) / vy
     if not 0 <= seconds <= DODGE_LEAD:
