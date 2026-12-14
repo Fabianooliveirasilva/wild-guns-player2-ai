@@ -183,13 +183,14 @@ def test_short_spaced_steps_when_too_close_during_combat():
     assert agent.decide(close, REPOSITION_EVERY + 0.1) in ({Action.LEFT}, {Action.RIGHT})
 
 
-def test_keeps_tapping_while_the_enemy_is_close():
+def test_gun_butt_is_three_taps_then_fire_held():
     agent = CombatAgent()
     frame = coop([(10, 180, 104)], annie_x=160, annie_y=182)  # knife bandit
     pressed = [
-        Action.SHOOT in agent.decide(frame, 0.01 + step * 0.05) for step in range(20)
+        Action.SHOOT in agent.decide(frame, 0.01 + step * 0.05) for step in range(12)
     ]
-    assert pressed == [True, False] * 10
+    assert pressed[:6] == [False, True, False, True, False, True]
+    assert all(pressed[6:12])  # held, so it is not read as the lasso
     assert agent.melees == 1
 
 
@@ -202,9 +203,9 @@ def test_lasso_on_a_target_still_alive_after_a_while():
         return GameState(clint=frame.clint, annie=annie, enemies=frame.enemies)
 
     for step in range(int(LASSO_AFTER * 10)):
-        assert Action.SHOOT in agent.decide(on_target(step), step / 10)
+        assert Action.SHOOT in agent.decide(on_target(step * 10), step / 10)
     # still alive: the crosshair goes to the body, then the lasso
-    body = PlayerState(body=frame.annie.body, crosshair=Position(200, 64), score=99)
+    body = PlayerState(body=frame.annie.body, crosshair=Position(200, 64), score=999)
     on_body = GameState(clint=frame.clint, annie=body, enemies=frame.enemies)
     assert agent.decide(on_body, LASSO_AFTER + 0.1) == set()  # pause, then taps
     assert agent.lassos == 1
@@ -258,3 +259,11 @@ def test_aims_at_the_head_of_a_tough_target():
     agent.decide(frame, 0)
     point = agent._aim_point(agent.target, LASSO_AFTER + 0.1)
     assert point == Position(200, 70)
+
+
+def test_no_lasso_on_a_target_that_gives_no_points():
+    agent = CombatAgent()
+    frame = coop([(10, 200, 100)], annie_x=300, clint_x=220)
+    for step in range(int(LASSO_AFTER * 20)):
+        agent.decide(frame, step / 10)
+    assert agent.lassos == 0

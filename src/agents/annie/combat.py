@@ -34,6 +34,10 @@ IGNORE_FOR = 4.0
 # gun-butt blow (also while shooting); quick taps after a pause throw the
 # lasso, which holds the target for a few seconds (for sub-bosses and robots).
 TAP = 0.05  # seconds pressed, then the same released
+# Many quick taps in a row throw the lasso, so the gun butt is 3 taps and then
+# SHOOT held for a moment before the next 3.
+MELEE_TAPS = 3
+MELEE_HOLD = 0.35
 LASSO_PAUSE = 0.2  # Y released first, so the taps are not plain shots
 # Reach measured from the "gun raised" pose ($7E1104 = 0x0A) that appears when
 # she is not shooting and an enemy comes closer than ~24 px.
@@ -42,8 +46,8 @@ MELEE_ABOVE = 90  # knife bandits are stored ~80 px above her base
 MELEE_BELOW = 12
 AIRBORNE_Y = 175  # her base is ~182 on the floor; no gun butt mid-jump
 LASSO_TAPS = 6
-LASSO_AFTER = 2.5  # seconds on a target that is still alive
-LASSO_COOLDOWN = 6.0
+LASSO_AFTER = 4.0  # seconds on a target that keeps giving points but lives
+LASSO_COOLDOWN = 10.0
 MELEE_GIVE_UP = 1.2  # seconds tapping without points, then shoot normally
 MELEE_IGNORE_FOR = 3.0
 
@@ -87,6 +91,7 @@ class CombatAgent:
         self._taps_end = float("-inf")
         self._last_lasso = float("-inf")
         self._target_since = 0.0
+        self._target_score = 0
         self.melees = 0
         self._melee_slot: int | None = None
         self._melee_start = 0.0
@@ -113,8 +118,9 @@ class CombatAgent:
         if now < self._taps_end:
             return self._tap_buttons(now)
         if self._melee(state, now):
-            pressed = int((now - self._melee_start) / TAP) % 2 == 0
-            return {Action.SHOOT} if pressed else set()
+            phase = (now - self._melee_start) % (2 * TAP * MELEE_TAPS + MELEE_HOLD)
+            released = phase < 2 * TAP * MELEE_TAPS and int(phase / TAP) % 2 == 0
+            return set() if released else {Action.SHOOT}
         self.target = self._select_target(state, now)
         walk = self._walk_direction(state, now)
         if walk and self._far_from_clint(state):
@@ -158,7 +164,10 @@ class CombatAgent:
             return False
         if self.target.is_bullet:
             return False
-        return self.target.is_boss or now - self._target_since >= LASSO_AFTER
+        # Robots and bosses: still alive after a while, and really being hit.
+        return now - self._target_since >= LASSO_AFTER and (
+            self._score > self._target_score
+        )
 
     def _melee(self, state: GameState, now: float) -> bool:
         """Whether to keep tapping SHOOT at an enemy that is close."""
@@ -223,6 +232,7 @@ class CombatAgent:
                 current = None  # go help Clint
         if current is None:
             self._target_since = now
+            self._target_score = state.annie.score or 0
             self._on_target_since = None
             self._height = 0
             self._score = state.annie.score or 0
