@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agents.annie.dodge import Dodger
+from agents.annie.dodge import Dodger, flying_threat
 from controllers.input_mapping.snes import Action
 from core.game_state.state import Enemy, GameState, Position, Projectile
 
@@ -28,8 +28,23 @@ BOSS_AIM_HEIGHTS = (0, -20, 20)  # bosses store their centre
 ROBOT_HEIGHTS = (-80, -56, -36, -20)
 # The turret robot is short: it spans ~50 px above its base (seen on screen).
 TURRET_HEIGHTS = (-40, -24, -56)
+ITEM_HEIGHTS = (-8, 0, -16)  # a bag is stored ~8 px below its centre
 ROBOT_BONUS = 100  # target cost: deal with the turret robot first
 ROBOT_LASSO_COOLDOWN = 6.0
+# Dynamite lies ~2 s on the floor and starts exploding after ~1.7 s.
+DYNAMITE_ON_FLOOR = 8  # pixels: this close to her base it has landed
+DYNAMITE_FRESH = 1.1  # seconds after landing in which to go for it
+DYNAMITE_RANGE = 110  # pixels she can cover in that time
+DYNAMITE_TOUCH = 20
+DYNAMITE_BLAST = 48
+BOMB_PRESS = 0.3  # a 0.1 s tap was once ignored by the game (recorded)
+BOMB_RETRY = 1.5  # seconds before pressing again if no bomb was spent
+BOMB_AGAIN = 10.0  # seconds before spending another on the same towers
+HOME_FAR = 32  # walk back to the home spot when farther than this
+HOME_NEAR = 12  # ...until this close
+CLAW_CLEAR = 44  # pixels to keep from the column of a raised claw
+CLAW_RAISED = 110  # this far above her base it is about to come down
+FLAME_CLEAR = 56  # pixels to keep from a flame resting on the floor
 LASSO_HEIGHT = -36  # thrown at the body; at head height it passed over
 TRY_HEIGHT_FOR = 0.6  # seconds
 GIVE_UP_AFTER = 2.6  # seconds on target with no points: probably not an enemy
@@ -102,6 +117,7 @@ class CombatAgent:
         self._melee_score = 0
         self._melee_ignored: dict[int, float] = {}
         self.lassos = 0
+        self._lassoed: dict[int, float] = {}
         self._score = 0
         self._height = 0  # index in the aim heights; kept while it earns points
         self._on_target_since: float | None = None
@@ -111,14 +127,41 @@ class CombatAgent:
         self._walk_side = 0
         self._walk_x: int | None = None
         self._walk_since = 0.0
+        self._retreat_side = 0
+        self._retreat_x = 0
+        self._retreat_since = 0.0
+        self._mash = False
+        self._homing = False
+        self._bomb_start = float("-inf")
+        self._bombs_before: int | None = None
+        self._landed: dict[int, float] = {}
 
     def decide(self, state: GameState, now: float) -> set[Action]:
         if not state.is_valid:
             self.target = None
             return set()
+        if state.annie_tied:  # she cannot act; mashing JUMP breaks free sooner
+            self._mash = not self._mash
+            return {Action.JUMP} if self._mash else set()
+        self._mash = False
+        if state.vulcan:
+            return self._vulcan_fire(state, now)
+        if self._bomb_towers(state, now):
+            return {Action.BOMB}
         escape = self.dodger.decide(state, now)
         if escape is not None:
             return escape
+        self._watch_dynamite(state, now)
+        retreat = self._retreat(state, now)
+        if retreat is None and self.dodger.bombs_falling:
+            retreat = self.dodger.open_side(state)  # no room in a corner
+        if retreat is None:
+            retreat = self._go_home(state)
+        if retreat is not None:
+            return {retreat}  # walking needs SHOOT released
+        kick = self._kick_back(state, now)
+        if kick is not None:
+            return kick
         if now < self._taps_end:
             return self._tap_buttons(now)
         if self._melee(state, now):
@@ -126,7 +169,10 @@ class CombatAgent:
             released = phase < 2 * TAP * MELEE_TAPS and int(phase / TAP) % 2 == 0
             return set() if released else {Action.SHOOT}
         self.target = self._select_target(state, now)
-        walk = self._walk_direction(state, now)
+        # Following Clint would walk under a shooter or out of the safe spot.
+        shooters = any(e.reach for e in state.enemies) or flying_threat(state)
+        stay = state.bonus or state.home is not None or shooters
+        walk = None if stay else self._walk_direction(state, now)
         if walk and self._far_from_clint(state):
             return {walk}  # dodges pushed her away (often into a corner): go back
         if self.target:
@@ -135,22 +181,112 @@ class CombatAgent:
                 return {walk}
             if now - self._target_since < self.tuning.reaction:
                 return {Action.SHOOT}  # still "noticing" the new target
-            throwing = self._lasso_ready(now)
+            throwing = not state.bonus and self._lasso_ready(now)
             point = self._aim_point(self.target, now)
             if throwing and not self.target.is_boss:
+                height = self.target.lasso_height
+                if height is None:
+                    height = LASSO_HEIGHT
                 point = Position(
                     self.target.position.x,
-                    max(self.target.position.y + LASSO_HEIGHT, 0),
+                    max(self.target.position.y + height, 0),
                 )
             directions = aim(state.annie.crosshair, point)
             if not directions and throwing:
                 self._last_lasso = now
+                self._lassoed[self.target.slot] = now
                 self.lassos += 1
                 return self._start_taps(now, LASSO_TAPS, pause=LASSO_PAUSE)
             return {Action.SHOOT} | directions
         if now - self._last_target_time < SHOOT_HOLD:
             return {Action.SHOOT}
         return {walk} if walk else set()
+
+    def _vulcan_fire(self, state: GameState, now: float) -> set[Action]:
+        """Invulnerable with the V gun: never let go of the trigger."""
+        self.dodger.incoming = []
+        self.target = self._select_target(state, now)
+        if self.target is None:
+            return {Action.SHOOT}
+        point = self._aim_point(self.target, now)
+        return {Action.SHOOT} | aim(state.annie.crosshair, point)
+
+    def _bomb_towers(self, state: GameState, now: float) -> bool:
+        """Whether to hold BOMB: the player's advice for the two towers."""
+        if now - self._bomb_start < BOMB_PRESS:
+            return True
+        towers = sum(e.bomb_pair for e in state.enemies)
+        spent = state.annie.bombs != self._bombs_before
+        wait = BOMB_AGAIN if spent else BOMB_RETRY
+        if towers < 2 or not state.annie.bombs or now - self._bomb_start < wait:
+            return False
+        self._bomb_start, self._bombs_before = now, state.annie.bombs
+        return True
+
+    def _watch_dynamite(self, state: GameState, now: float) -> None:
+        """Remember when each stick landed."""
+        floor = state.annie.body.y - DYNAMITE_ON_FLOOR
+        self._landed = {
+            d.slot: self._landed.get(d.slot, now)
+            for d in state.dynamite
+            if d.position.y >= floor
+        }
+
+    def _kick_back(self, state: GameState, now: float) -> set[Action] | None:
+        """Walk to a freshly landed stick and tap SHOOT to throw it back."""
+        x = state.annie.body.x
+        near = [
+            d.position.x
+            for d in state.dynamite
+            if now - self._landed.get(d.slot, float("-inf")) < DYNAMITE_FRESH
+            and abs(d.position.x - x) <= DYNAMITE_RANGE
+        ]
+        if not near:
+            return None
+        stick = min(near, key=lambda at: abs(at - x))
+        if abs(stick - x) > DYNAMITE_TOUCH:
+            return {Action.RIGHT if stick > x else Action.LEFT}
+        return set() if int(now / TAP) % 2 == 0 else {Action.SHOOT}
+
+    def _go_home(self, state: GameState) -> Action | None:
+        if state.home is None:
+            return None
+        gap = state.home - state.annie.body.x
+        self._homing = abs(gap) > (HOME_NEAR if self._homing else HOME_FAR)
+        if not self._homing:
+            return None
+        return Action.RIGHT if gap > 0 else Action.LEFT
+
+    def _retreat(self, state: GameState, now: float) -> Action | None:
+        """Step away from a red robot or a resting flame, crossing if cornered."""
+        annie = state.annie.body
+        dangers = [(e.position.x, e.reach) for e in state.enemies]
+        dangers += [
+            (c.position.x, CLAW_CLEAR)
+            for c in state.claws
+            if annie.y - c.position.y >= CLAW_RAISED
+        ]
+        dangers += [
+            (d.position.x, DYNAMITE_BLAST)
+            for d in state.dynamite
+            if now - self._landed.get(d.slot, now) >= DYNAMITE_FRESH
+        ]
+        if self.dodger.flame_still:
+            dangers += [(p.x, FLAME_CLEAR) for p in state.flames]
+        near = [x for x, reach in dangers if abs(x - annie.x) < reach]
+        if not near:
+            self._retreat_side = 0
+            return None
+        if not self._retreat_side:
+            danger = min(near, key=lambda x: abs(x - annie.x))
+            self._retreat_side = 1 if annie.x >= danger else -1
+            self._retreat_x, self._retreat_since = annie.x, now
+        elif annie.x != self._retreat_x:
+            self._retreat_x, self._retreat_since = annie.x, now
+        elif now - self._retreat_since > STUCK_AFTER:
+            self._retreat_side = -self._retreat_side
+            self._retreat_since = now
+        return Action.RIGHT if self._retreat_side > 0 else Action.LEFT
 
     def _start_taps(self, now: float, taps: int, pause: float) -> set[Action]:
         self._taps_start = now + pause
@@ -164,8 +300,14 @@ class CombatAgent:
         return {Action.SHOOT} if pressed else set()
 
     def _lasso_ready(self, now: float) -> bool:
-        if self.target is None:
+        if self.target is None or self.target.is_item or self.target.no_lasso:
             return False
+        if self.target.is_head:  # only the weak points the player said to tie
+            if self.target.lasso_height is None:
+                return False
+            return now - self._last_lasso >= ROBOT_LASSO_COOLDOWN
+        if self.target.lasso_only:
+            return self._due(self.target, now)
         if self.target.is_robot:  # as soon as the crosshair is on it
             return now - self._last_lasso >= ROBOT_LASSO_COOLDOWN
         if now - self._last_lasso < LASSO_COOLDOWN:
@@ -199,21 +341,29 @@ class CombatAgent:
         animation counter, so they are not in state.enemies (recorded)."""
         annie = state.annie.body
         for body in state.bodies:
+            reach_x, reach_up = body.reach or (MELEE_DX, MELEE_ABOVE)
             if (
-                self._melee_ignored.get(body.slot, 0) <= now
-                and abs(body.position.x - annie.x) <= MELEE_DX
-                and -MELEE_BELOW <= annie.y - body.position.y <= MELEE_ABOVE
+                body.can_strike
+                and self._melee_ignored.get(body.slot, 0) <= now
+                and abs(body.position.x - annie.x) <= reach_x
+                and -MELEE_BELOW <= annie.y - body.position.y <= reach_up
             ):
                 return body
         return None
+
+    def _due(self, enemy: Enemy, now: float) -> bool:
+        """Whether a lasso-only enemy has slipped out of its last lasso."""
+        last = self._lassoed.get(enemy.slot, float("-inf"))
+        return now - last >= ROBOT_LASSO_COOLDOWN
 
     def _select_target(self, state: GameState, now: float) -> Enemy | None:
         bullets = [
             Enemy(b.slot, b.position, is_bullet=True) for b in self.dodger.incoming
         ]
+        items = [Enemy(i.slot, i.position, is_item=True) for i in state.items]
         on_screen = {
             enemy.slot: enemy
-            for enemy in (*state.enemies, *bullets)
+            for enemy in (*state.enemies, *bullets, *items)
             if abs(enemy.position.x - state.annie.body.x) < MAX_TARGET_DX
         }
         # Given-up targets are only a last resort: a boss can be invulnerable
@@ -223,12 +373,34 @@ class CombatAgent:
             for slot, enemy in on_screen.items()
             if self._ignored.get(slot, 0) <= now
         } or on_screen
+        if not state.vulcan:
+            due = {
+                s: e for s, e in candidates.items() if e.lasso_only and self._due(e, now)
+            }
+            rest = {s: e for s, e in candidates.items() if not e.lasso_only}
+            candidates = due or rest or candidates
         previous = self.target
         current = candidates.get(previous.slot) if previous else None
-        bosses = {slot: e for slot, e in candidates.items() if e.is_boss}
-        if bosses:  # minions and orbs keep coming; the boss ends the fight
+        bosses = {s: e for s, e in candidates.items() if e.is_boss or e.is_subboss}
+        # Money bags and flying weapons vanish quickly: take them first when
+        # nothing is urgent, even in a boss fight.
+        urgent = {s: e for s, e in bosses.items() if e.urgent}
+        if urgent:
+            bosses = urgent
+            current = current if current and current.urgent else None
+        collect = any(e.is_item for e in candidates.values()) and not any(
+            (e.urgent and not e.is_head) or e.is_bullet  # the turret can wait
+            or (e.slot not in bosses and threatens(e, state.clint.body))
+            for e in candidates.values()
+        )
+        if collect:
+            candidates = {s: e for s, e in candidates.items() if e.is_item}
+            current = current if current and current.is_item else None
+        elif bosses:  # minions and orbs keep coming; the boss ends the fight
             candidates = bosses
-            current = current if current and current.is_boss else None
+            current = (
+                current if current and (current.is_boss or current.is_subboss) else None
+            )
         elif current and not current.is_bullet and any(
             e.is_bullet for e in candidates.values()
         ):
@@ -258,7 +430,7 @@ class CombatAgent:
         elif self._on_target_since is None:
             if not aim(state.annie.crosshair, self._aim_point(current, now)):
                 self._on_target_since = now
-        elif now - self._on_target_since > GIVE_UP_AFTER:
+        elif not (current.is_subboss or current.is_head) and now - self._on_target_since > GIVE_UP_AFTER:
             self._ignored[current.slot] = now + IGNORE_FOR
             self.target = None
             self._on_target_since = None
@@ -274,12 +446,21 @@ class CombatAgent:
             return target.position
         tough = now - self._target_since >= LASSO_AFTER
         heights = BOSS_AIM_HEIGHTS if target.is_boss else AIM_HEIGHTS
-        if target.is_robot:
+        if target.is_head:
+            heights = target.heights or (0,)
+        elif target.is_item:
+            heights = ITEM_HEIGHTS
+        elif target.heights:
+            heights = target.heights
+        elif target.is_robot:
             heights = TURRET_HEIGHTS
         elif tough and not target.is_boss:
             heights = ROBOT_HEIGHTS
         offset = heights[(self._height + tried) % len(heights)]
-        return Position(target.position.x, max(target.position.y + offset, 0))
+        x = target.position.x
+        if target.sweep:  # several weak spots side by side
+            x += target.sweep[int(now / TRY_HEIGHT_FOR) % len(target.sweep)]
+        return Position(x, max(target.position.y + offset, 0))
 
     def _walk_direction(self, state: GameState, now: float) -> Action | None:
         """Where to step to keep a comfortable distance from Clint, if needed."""
@@ -316,7 +497,9 @@ class CombatAgent:
 
 
 def threatens(enemy: Enemy, clint: Position | None) -> bool:
-    return clint is not None and abs(enemy.position.x - clint.x) < THREAT_DX
+    if clint is None or enemy.is_item:
+        return False
+    return abs(enemy.position.x - clint.x) < THREAT_DX
 
 
 def claimed(enemy: Enemy, crosshair: Position | None) -> bool:

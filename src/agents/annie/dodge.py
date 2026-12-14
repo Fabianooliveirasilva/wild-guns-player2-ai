@@ -9,7 +9,7 @@ tall jump with no protection. The roll is used only to escape something.
 from __future__ import annotations
 
 from controllers.input_mapping.snes import Action
-from core.game_state.state import GameState, Position, Projectile
+from core.game_state.state import GameState, Gun, Position, Projectile
 
 CHEST_HEIGHT = 40  # pixels above the base where bullets arrive
 HEAD_HEIGHT = 60  # a falling enemy below this touches Annie
@@ -30,6 +30,47 @@ JUMP_PRESS = (0.06, 0.14)
 ROLL_FOR = 0.55
 BLOCKED_AFTER = 0.35  # seconds without moving once the roll has started: wall
 WALL_DX = 30  # this close to a known wall there is no room to escape
+
+# The boss machine gun fires 0.4-1.1 s after its timer reaches zero: jump
+# twice (without SHOOT, so it is a tall jump) out of its front.
+GUN_DX = 56  # pixels from its centre that count as "in front"
+GUN_PRESSES = ((0.05, 0.13), (0.35, 0.43))  # seconds: JUMP, then JUMP in the air
+GUN_JUMP_FOR = 1.0
+GUN_JUMP_REST = 0.2  # on the ground before jumping again
+GUN_MOVING = 0.5  # seconds since the boss last moved to call it moving
+
+# Under a falling bomb in a corner, a double jump towards the open side works
+# better than a roll (told by the player).
+CORNER_DX = 56
+ARENA_WIDTH = 256  # the boss arenas do not scroll
+# Lobbed bombs explode where they come down: leave before they get there.
+BOMB_DX = 40  # pixels from Annie's column
+HAZARD_DX = 30  # ropes and aimed shots are wider than a bullet
+HAZARD_STEP = 60  # pixels between reads: they fly faster than bullets
+# The flying boss's knife pass: it comes down to the players and crosses the
+# screen; double jump against its movement (told by the player).
+SWOOP_LOW = 50  # pixels above Annie's base: it has come down
+SWOOP_DX = 200  # he starts from the far side: jump as soon as he sets off
+SWOOP_MIN_MOVE = 10  # pixels travelled in the window
+SPRAY_DX = 32  # this close to the middle, jump straight up through the spray
+SPRAY_HOLD = 0.4  # seconds: the shots blink between bursts
+# The claws bob up to ~50 px while idle and home in on a player as they drop.
+CLAW_STARTS = 125  # pixels above her base: below this it is really coming down
+CLAW_MAX_DRIFT = 90  # pixels it can still travel sideways
+BOMB_LOW = 150  # pixels above her base; the drone's shots drop in 0.2 s
+ROLL_DISTANCE = 80  # pixels covered by a side roll
+BOMB_FALL_HOLD = 0.3  # seconds a fall is remembered between memory updates
+
+# A sweeping flame: the Y+B side roll against its movement (told by the player).
+# A tall jump is too slow: the flame crosses at ~700 px/s.
+FLAME_REACH_UP = 75  # pixels above Annie's base where it still burns her
+# A flame resting on a spot trembles by up to ~20 px: it only counts as
+# sweeping if it really travelled during the window.
+FLAME_WINDOW = 0.2  # seconds
+FLAME_MIN_SPAN = 0.05
+FLAME_MOVED = 25  # pixels
+# Roll when the nearest burning part still coming is this close.
+FLAME_GAP = 160
 
 BOMB_THREATS = 3  # bullets arriving together that justify a bomb
 BOMB_PRESS = 0.1
@@ -54,7 +95,21 @@ class Dodger:
         self._moved_at = 0.0
         self._walls: dict[Action, int] = {}  # learned limits of the stage
         self._bomb_start = float("-inf")
+        self._jump_start = float("-inf")
+        self._gun_timer = 0
+        self._sprayed_at = float("-inf")
+        self._swoop: list[tuple[float, int]] = []
+        self._flame: list[tuple[float, float]] = []  # recent (time, centre x)
+        self.flame_still = False  # a flame is resting on the floor
+        self.bombs_falling = False
+        self._bomb_y: dict[int, int] = {}
+        self._claws: dict[int, Position] = {}
+        self._fell_at = float("-inf")
+        self._gun_x: int | None = None
+        self._gun_heading = 0
+        self._gun_moved_at = float("-inf")
         self.escapes = 0
+        self.jumping = False  # a double jump is in progress
         self.incoming: list[Projectile] = []  # bullets coming down this frame
 
     def decide(self, state: GameState, now: float) -> set[Action] | None:
@@ -64,6 +119,16 @@ class Dodger:
             return {Action.BOMB}
         annie = state.annie.body
         self._forget_passed_walls(annie.x)
+        self._watch_flame(state, now)
+        self._watch_bombs(state, now)
+        self._watch_claws(state, now)
+        self._watch_spray(state, now)
+        self._watch_swoop(state, now)
+        jump = self._gun_jump(state, now)
+        if jump is not None:
+            self.jumping = True
+            return jump
+        self.jumping = False
         elapsed = now - self._start
         if elapsed < self._duration:
             if self._blocked(annie.x, now, elapsed):
@@ -81,10 +146,179 @@ class Dodger:
             self._bomb_start = now
             return {Action.BOMB}
         threat = min(threats)
-        _, x, kind = threat
-        away = Action.LEFT if x >= annie.x else Action.RIGHT
+        open_side = self.open_side(state)
+        if threat[2] == FALL and open_side:
+            self._start_jump(open_side, annie.x, now)
+            self.jumping = True
+            return self._jump_buttons(annie.x, now)
         self._begin(threat, annie, now)
         return self._buttons(0.0)
+
+    def _gun_jump(self, state: GameState, now: float) -> set[Action] | None:
+        annie, gun = state.annie.body, state.gun
+        spinning_up = gun is not None and gun.timer == 0 and self._gun_timer > 0
+        self._gun_timer = gun.timer if gun else 0
+        self._follow(gun, now)
+        firing = gun is not None and bool(state.fast_shots)
+        rested = now - self._jump_start >= GUN_JUMP_FOR + GUN_JUMP_REST
+        if (spinning_up or firing) and rested and abs(annie.x - gun.x) <= GUN_DX:
+            away = Action.RIGHT if annie.x >= gun.x else Action.LEFT
+            if now - self._gun_moved_at < GUN_MOVING:  # opposite to the boss
+                away = Action.LEFT if self._gun_heading > 0 else Action.RIGHT
+            if self._near_wall(away, annie.x):
+                away = OPPOSITE[away]
+            self._start_jump(away, annie.x, now)
+        return self._jump_buttons(annie.x, now)
+
+    def _watch_flame(self, state: GameState, now: float) -> None:
+        """Roll when a sweeping flame is about to reach Annie."""
+        annie = state.annie.body
+        self.flame_still = False
+        low = [p for p in state.flames if annie.y - p.y <= FLAME_REACH_UP]
+        if not low:
+            self._flame = []
+            return
+        centre = sum(p.x for p in low) / len(low)
+        recent = [s for s in self._flame if now - s[0] <= FLAME_WINDOW]
+        self._flame = recent + [(now, centre)]
+        then, previous = self._flame[0]
+        if now - then < FLAME_MIN_SPAN:
+            return
+        moved = centre - previous
+        if abs(moved) < FLAME_MOVED:
+            self.flame_still = True
+            return
+        heading = 1 if moved > 0 else -1
+        # Only parts still coming towards her count.
+        coming = any(0 < (annie.x - p.x) * heading <= FLAME_GAP for p in low)
+        if coming and now - self._start >= ROLL_FOR:
+            away = Action.LEFT if heading > 0 else Action.RIGHT
+            self._direction = OPPOSITE[away] if self._near_wall(away, annie.x) else away
+            self._duration = ROLL_FOR
+            self._start = self._moved_at = now
+            self._moved_x = annie.x
+            self.escapes += 1
+
+    def _start_jump(self, direction: Action | None, x: int, now: float) -> None:
+        self._direction = direction
+        self._jump_start = self._moved_at = now
+        self._moved_x = x
+        self._duration = 0.0  # drop any roll in progress
+        self.escapes += 1
+
+    def _jump_buttons(self, x: int, now: float) -> set[Action] | None:
+        elapsed = now - self._jump_start
+        if elapsed >= GUN_JUMP_FOR:
+            return None
+        pressed = any(start <= elapsed < end for start, end in GUN_PRESSES)
+        if self._direction is None:  # straight up
+            return {Action.JUMP} if pressed else set()
+        if x != self._moved_x:
+            self._moved_x, self._moved_at = x, now
+        elif now - self._moved_at > BLOCKED_AFTER:  # screen edge: go back
+            self._walls[self._direction] = x
+            self._direction = OPPOSITE[self._direction]
+            self._moved_at = now
+        return {self._direction, Action.JUMP} if pressed else {self._direction}
+
+    def _watch_bombs(self, state: GameState, now: float) -> None:
+        annie = state.annie.body
+        heights = {b.slot: b.position.y for b in state.bombs}
+        falling = [
+            b for b in state.bombs if b.position.y > self._bomb_y.get(b.slot, 9999)
+        ]
+        if falling:
+            self._fell_at = now
+        self._bomb_y = heights
+        for bomb in falling:
+            x, height = bomb.position.x, annie.y - bomb.position.y
+            if abs(x - annie.x) <= BOMB_DX and height <= BOMB_LOW:
+                self._escape_bomb(state, x, now)
+                break
+        self.bombs_falling = now - self._fell_at < BOMB_FALL_HOLD
+
+    def _watch_spray(self, state: GameState, now: float) -> None:
+        """Double jump straight up in the middle while the spray lasts."""
+        if state.spray:
+            self._sprayed_at = now
+        rested = now - self._jump_start >= GUN_JUMP_FOR + GUN_JUMP_REST
+        if state.home is None or now - self._sprayed_at >= SPRAY_HOLD or not rested:
+            return
+        if abs(state.annie.body.x - state.home) <= SPRAY_DX:
+            self._start_jump(None, state.annie.body.x, now)
+
+    def _watch_swoop(self, state: GameState, now: float) -> None:
+        annie, flyer = state.annie.body, state.flyer
+        if flyer is None or annie.y - flyer.y > SWOOP_LOW:
+            self._swoop = []
+            return
+        recent = [s for s in self._swoop if now - s[0] <= FLAME_WINDOW]
+        self._swoop = recent + [(now, flyer.x)]
+        moved = flyer.x - self._swoop[0][1]
+        heading = 1 if moved > 0 else -1
+        coming = 0 < (annie.x - flyer.x) * heading <= SWOOP_DX
+        rested = now - self._jump_start >= GUN_JUMP_FOR + GUN_JUMP_REST
+        if abs(moved) >= SWOOP_MIN_MOVE and coming and rested:
+            away = Action.LEFT if heading > 0 else Action.RIGHT
+            self._start_jump(away, annie.x, now)
+
+    def _watch_claws(self, state: GameState, now: float) -> None:
+        """Roll away from where a dropping claw is going to hit."""
+        annie = state.annie.body
+        before = self._claws
+        self._claws = {c.slot: c.position for c in state.claws}
+        for claw in state.claws:
+            here, was = claw.position, before.get(claw.slot)
+            high = annie.y - here.y > CLAW_STARTS
+            if was is None or here.y <= was.y or high:
+                continue
+            drift = (here.x - was.x) * (annie.y - here.y) / (here.y - was.y)
+            landing = here.x + max(-CLAW_MAX_DRIFT, min(drift, CLAW_MAX_DRIFT))
+            if abs(landing - annie.x) <= BOMB_DX and now - self._start >= ROLL_FOR:
+                self._begin((0.0, landing, BULLET), annie, now)
+                return
+
+    def _escape_bomb(self, state: GameState, x: int, now: float) -> None:
+        """Side roll away, or a double jump to the open side from a corner."""
+        rolling = now - self._start < ROLL_FOR
+        if rolling or now - self._jump_start < GUN_JUMP_FOR + GUN_JUMP_REST:
+            return
+        annie = state.annie.body
+        open_side = self.open_side(state)
+        if open_side:
+            self._start_jump(open_side, annie.x, now)
+            return
+        away = -1 if x >= annie.x else 1
+        landing = [annie.x + side * ROLL_DISTANCE for side in (away, -away)]
+        taken = [
+            any(abs(b.position.x - spot) <= BOMB_DX for b in state.bombs)
+            for spot in landing
+        ]
+        if taken[0] and not taken[1]:  # something else is coming down there
+            away = -away
+        self._begin((0.0, annie.x - away, BULLET), annie, now)
+
+    def open_side(self, state: GameState) -> Action | None:
+        """Where to jump to leave a corner; None when not in one."""
+        x = state.annie.body.x
+        if flying_threat(state):  # its corner is the safe place
+            return None
+        arena = state.gun is not None or any(e.arena for e in state.enemies)
+        if (arena and x <= CORNER_DX) or self._near_wall(Action.LEFT, x):
+            return Action.RIGHT
+        if (arena and x >= ARENA_WIDTH - CORNER_DX) or self._near_wall(Action.RIGHT, x):
+            return Action.LEFT
+        return None
+
+    def _follow(self, gun: Gun | None, now: float) -> None:
+        """Remember which way the boss is moving."""
+        if gun is None:
+            self._gun_x = None
+            return
+        if self._gun_x is not None and gun.x != self._gun_x:
+            self._gun_heading = 1 if gun.x > self._gun_x else -1
+            self._gun_moved_at = now
+        self._gun_x = gun.x
 
     def _begin(self, threat: Threat, annie: Position, now: float) -> None:
         _, x, _ = threat
@@ -145,6 +379,14 @@ class Dodger:
             if arrival:
                 found.append((*arrival, FALL))
 
+        aimed = []
+        for thing in state.hazards:
+            tracks[thing.slot] = self._track(thing, now, HAZARD_STEP)
+            arrival = reaches_body(tracks[thing.slot], annie, HAZARD_DX)
+            if arrival:
+                aimed.append((*arrival, BULLET))
+        if aimed:
+            found.append(min(aimed))  # one roll, not a bomb, for a volley
         burst = []
         for shot in state.fast_shots:
             tracks[shot.slot] = self._track(shot, now)
@@ -156,18 +398,25 @@ class Dodger:
         self._tracks = tracks
         return found
 
-    def _track(self, thing: Projectile, now: float) -> Track:
+    def _track(
+        self, thing: Projectile, now: float, max_step: int = MAX_STEP
+    ) -> Track:
         """Recent (time, position) samples of one object."""
         previous = self._tracks.get(thing.slot, [])
         position = thing.position
         if previous:
             last = previous[-1][1]
-            if abs(position.x - last.x) + abs(position.y - last.y) > MAX_STEP:
+            if abs(position.x - last.x) + abs(position.y - last.y) > max_step:
                 previous = []  # the slot now holds another object
         samples = [s for s in previous if now - s[0] <= VELOCITY_WINDOW]
         if previous and not samples:
             samples = [previous[-1]]
         return samples + [(now, position)]
+
+
+def flying_threat(state: GameState) -> bool:
+    """A shooter overhead: stay at the ends of the screen (told by the player)."""
+    return any(e.urgent and e.reach for e in state.enemies)
 
 
 def descending(track: Track) -> bool:

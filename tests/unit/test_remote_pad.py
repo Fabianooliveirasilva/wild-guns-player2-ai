@@ -95,5 +95,5 @@ def test_actions_map_to_wild_guns_default_buttons():
     assert to_buttons({Action.SHOOT, Action.JUMP, Action.BOMB}) == {
         Button.Y,
         Button.B,
-        Button.X,
+        Button.X,  # confirmed by the player; RetroPad A spent no bomb
     }
