@@ -4,8 +4,8 @@ Measured in the game: bullets fly in a straight line and reach the player's
 plane about CHEST_HEIGHT above her base; Annie walks ~112 px/s; a jump rises
 69 px and lasts ~0.75 s, moving faster sideways than walking. So bullets are
 dodged too (the player's advice for machine-gun fire). Bombs at her feet are
-escaped with the dodge: jump, release, jump again in the air, holding the
-direction (advice from the player; it carries her ~100 px). Cornered
+escaped with the dodge: the escape direction plus one JUMP press, holding the
+direction (advice from the player). Cornered
 against a wall, she waits for the bomb to reach her feet and picks it up
 with two SHOOT taps, which throws it at the crosshair (player's advice). Some enemies drop from the top of the screen onto the
 player (about 0.5 s from y 17 to the floor); they are escaped by walking.
@@ -29,8 +29,9 @@ HAZARD_DX = 40  # a floor explosive this close must be jumped over
 HAZARD_DY = 12
 
 WALK_FOR = 0.4  # seconds of each escape walk (~45 px)
-# Dodge: (start, end) in seconds when JUMP is pressed; direction held all along.
-DODGE_PRESSES = ((0.0, 0.08), (0.14, 0.22))
+# Dodge (player's advice): hold the direction, then press JUMP once; the
+# direction stays held all along. (start, end) in seconds when JUMP is pressed.
+DODGE_PRESSES = ((0.03, 0.11),)
 JUMP_FOR = 0.8  # seconds holding the direction while in the air
 BLOCKED_AFTER = 0.15  # seconds walking without moving: there is a wall
 WALL_DX = 30  # this close to a known wall there is no room to escape

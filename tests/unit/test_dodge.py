@@ -25,7 +25,10 @@ def fly(dodger, *paths, bombs=3, start=0.0):
 
 
 def test_dodges_away_from_a_bullet_aimed_at_her():
-    assert fly(Dodger(), (32, 205))[0] == {Action.JUMP, Action.LEFT}
+    dodger = Dodger()
+    actions, start = fly(dodger, (32, 205))
+    assert actions == {Action.LEFT}  # direction first
+    assert dodger.decide(state(), start + 0.05) == {Action.JUMP, Action.LEFT}
 
 
 def test_ignores_bullet_that_will_miss():
@@ -45,7 +48,7 @@ def test_bullet_dodge_ends_by_itself():
     def moving(t):
         return state(annie=Position(ANNIE.x + int((t - start) * 120), ANNIE.y))
 
-    assert dodger.decide(moving(start + 0.1), start + 0.1) == {Action.RIGHT}
+    assert dodger.decide(moving(start + 0.2), start + 0.2) == {Action.RIGHT}
     assert dodger.decide(moving(start + JUMP_FOR + 0.01), start + JUMP_FOR + 0.01) is None
     assert dodger.escapes == 1
 
@@ -93,16 +96,16 @@ def test_cornered_under_a_falling_enemy_walks_instead_of_jumping():
     raise AssertionError("no escape")
 
 
-def test_dodges_a_bomb_at_her_feet_with_two_jumps():
+def test_dodges_a_bomb_at_her_feet_with_direction_and_jump():
     dodger = Dodger()
     frame = state(hazards=(Position(180, 178),))
 
     def moving(t):  # she travels while dodging
         return state(annie=Position(ANNIE.x + int(t * 120), ANNIE.y))
 
-    pattern = [dodger.decide(frame if t == 0 else moving(t), t) for t in (0, 0.1, 0.16, 0.5)]
+    pattern = [dodger.decide(frame if t == 0 else moving(t), t) for t in (0, 0.05, 0.16, 0.5)]
     jump, run = {Action.JUMP, Action.RIGHT}, {Action.RIGHT}
-    assert pattern == [jump, run, jump, run]
+    assert pattern == [run, jump, run, run]
     assert dodger.decide(moving(JUMP_FOR + 0.01), JUMP_FOR + 0.01) is None
 
 
@@ -116,7 +119,7 @@ def test_learns_a_wall_and_jumps_the_other_way():
     for step in range(20):
         dodger.decide(state(), 0.5 + step / 60)
     actions, _ = fly(dodger, (33, 195), start=2.0)
-    assert actions == {Action.JUMP, Action.LEFT}  # the other way
+    assert actions == {Action.LEFT}  # the other way
 
 
 def test_uses_a_bomb_only_against_several_bullets():
