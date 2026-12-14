@@ -48,8 +48,6 @@ class GameState:
     projectiles: tuple[Projectile, ...] = ()
     # Fast shots (machine gun), which may come from the side.
     fast_shots: tuple[Projectile, ...] = ()
-    # Explosives running along the floor.
-    hazards: tuple[Position, ...] = ()
     # Every non-effect object, including inactive ones (enemies falling from
     # the top of the screen have an inactive animation counter).
     bodies: tuple[Projectile, ...] = ()

@@ -48,7 +48,7 @@ AIRBORNE_Y = 175  # her base is ~182 on the floor; no gun butt mid-jump
 LASSO_TAPS = 6
 LASSO_AFTER = 4.0  # seconds on a target that keeps giving points but lives
 LASSO_COOLDOWN = 10.0
-MELEE_GIVE_UP = 1.2  # seconds tapping without points, then shoot normally
+MELEE_GIVE_UP = 2.0  # seconds tapping without points, then shoot normally
 MELEE_IGNORE_FOR = 3.0
 
 # Cooperation (pixels). Target costs are added to the crosshair distance.
@@ -190,11 +190,9 @@ class CombatAgent:
         """A body within reach. Knife bandits next to her have an inactive
         animation counter, so they are not in state.enemies (recorded)."""
         annie = state.annie.body
-        bombs = set(state.hazards)
         for body in state.bodies:
             if (
-                body.position not in bombs
-                and self._melee_ignored.get(body.slot, 0) <= now
+                self._melee_ignored.get(body.slot, 0) <= now
                 and abs(body.position.x - annie.x) <= MELEE_DX
                 and -MELEE_BELOW <= annie.y - body.position.y <= MELEE_ABOVE
             ):

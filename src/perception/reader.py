@@ -36,7 +36,6 @@ class StateReader:
         self._slot_size = data["slot_size"]
         self._slots = data["slots"]
         self._projectile = int(data["projectile_category"], 16)
-        self._ground_hazard = int(data["ground_hazard_category"], 16)
         fast = data["fast_projectile"]
         self._fast_shot = (int(fast["category"], 16), int(fast["type"], 16))
         self._animation_table = int(data["animation_table"], 16)
@@ -68,7 +67,6 @@ class StateReader:
             annie=self._player(block, "annie"),
             enemies=self._enemies(block),
             projectiles=self._projectiles(block),
-            hazards=tuple(p for _, p in self._objects(block, self._ground_hazard)),
             bodies=self._bodies(block),
             fast_shots=self._fast_shots(block),
         )
@@ -78,8 +76,6 @@ class StateReader:
         for slot in self._object_slots:
             category = block[self._category_table + slot * self._slot_size - self._start]
             if category & self._effect_bit:  # bullets, explosions, warnings
-                continue
-            if category == self._ground_hazard:  # a bomb, not an enemy
                 continue
             offset = self._animation_table + slot * self._slot_size - self._start
             counter = int.from_bytes(block[offset : offset + 2], "little")

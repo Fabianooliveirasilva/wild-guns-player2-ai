@@ -232,19 +232,6 @@ def test_shoots_down_a_slow_bullet_before_enemies():
     assert actions == {Action.SHOOT, Action.RIGHT}
 
 
-def test_no_gun_butt_against_a_bomb_on_the_floor():
-    agent = CombatAgent()
-    bomb = Position(165, 178)
-    frame = GameState(
-        clint=PlayerState(body=Position(260, 182)),
-        annie=PlayerState(body=Position(160, 182), crosshair=Position(100, 80)),
-        hazards=(bomb,),
-        bodies=(Projectile(7, bomb),),
-    )
-    agent.decide(frame, 0)
-    assert agent.melees == 0
-
-
 def test_ignores_a_leftover_body_that_earns_no_points():
     agent = CombatAgent()
     frame = coop([(8, 170, 160)], annie_x=160, annie_y=182)

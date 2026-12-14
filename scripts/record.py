@@ -46,7 +46,7 @@ def main() -> None:
     nci.close()
     args.output.write_bytes(pickle.dumps(frames))
     print(f"{len(frames)} frames written to {args.output}; "
-          f"{agent.dodger.escapes} dodges, {agent.dodger.pickups} bomb pickups, "
+          f"{agent.dodger.escapes} dodges, "
           f"{agent.melees} gun-butt bursts, {agent.lassos} lassos")
 
 

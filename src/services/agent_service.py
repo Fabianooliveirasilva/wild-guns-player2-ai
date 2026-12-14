@@ -35,7 +35,6 @@ class Snapshot:
     dodges: int = 0
     melees: int = 0
     lassos: int = 0
-    pickups: int = 0
     error: str = ""
 
 
@@ -137,7 +136,6 @@ class AgentService:
                         dodges=agent.dodger.escapes,
                         melees=agent.melees,
                         lassos=agent.lassos,
-                        pickups=agent.dodger.pickups,
                     )
                     if not state.is_valid:
                         self._stop.wait(IDLE_SLEEP)

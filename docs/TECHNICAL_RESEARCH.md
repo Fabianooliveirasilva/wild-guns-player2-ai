@@ -134,7 +134,7 @@ Placar: 24 bits em `$7E1FD0` (Clint) e `$7E1FD4` (Annie), guardado dividido por 
 
 ## 6.3. Sobrevivência (Fase 5, medido no jogo)
 - Balas inimigas: categoria `0x1E` em movimento; linha reta; cerca de 1,1 s do disparo ao impacto, a uns 40 px acima da base da Annie.
-- Explosivo que corre pelo chão: categoria `0x03`.
+- **Correção:** a categoria `0x03` é o **bandido da faca** correndo pelo chão (confirmado por captura de tela), e não um explosivo. Alvo da coronhada; as bombas do jogo ainda não foram identificadas na memória.
 - Golpe recebido: a categoria do objeto 1 passa de `0x1E` para `0x1F`, com arremesso (o Y sobe).
 - Andar: ~112 px/s. Pulo: sobe 69 px, ~0,75 s no ar. Segundo B: pulo duplo (até 108 px, ~1,2 s). **Não há invencibilidade observada**; não serve como esquiva.
 - Pose da Annie em `$7E1104`: `0x02` parada, `0x0A` arma levantada (atirando, ou inimigo a < 24 px sem atirar = alcance da coronhada).

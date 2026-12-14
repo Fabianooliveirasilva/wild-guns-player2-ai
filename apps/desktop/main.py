@@ -115,7 +115,7 @@ class Dashboard:
             "buttons": " + ".join(snap.buttons) or "nenhum",
             "annie": info,
             "counters": f"{snap.dodges} esquivas, {snap.melees} coronhadas, "
-            f"{snap.lassos} laços, {snap.pickups} bombas pegas",
+            f"{snap.lassos} laços",
         }
         for key, value in values.items():
             self.values[key].set(value)

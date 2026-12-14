@@ -11,7 +11,6 @@
   "no_animation_categories": ["0x34"],
   "projectile_category": "0x1e",
   "fast_projectile": {"category": "0x1f", "type": "0x32"},
-  "ground_hazard_category": "0x03",
   "animation_table": "0x1402",
   "object_slots": [4, 63],
   "slots": {"clint": 0, "annie": 1, "clint_crosshair": 2, "annie_crosshair": 3},

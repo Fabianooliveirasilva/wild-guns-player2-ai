@@ -5,11 +5,10 @@ from core.game_state.state import GameState, PlayerState, Position, Projectile
 ANNIE = Position(200, 180)
 
 
-def state(*bullets, bombs=3, annie=ANNIE, hazards=()):
+def state(*bullets, bombs=3, annie=ANNIE):
     return GameState(
         annie=PlayerState(body=annie, crosshair=Position(100, 80), bombs=bombs),
         projectiles=tuple(Projectile(slot, Position(x, y)) for slot, x, y in bullets),
-        hazards=hazards,
     )
 
 
@@ -57,13 +56,6 @@ def test_roll_ends_by_itself():
     assert dodger.escapes == 1
 
 
-def test_rolls_away_from_a_bomb_at_her_feet():
-    dodger = Dodger()
-    frame = state(hazards=(Position(180, 178),))
-    dodger.decide(frame, 0)
-    assert dodger.decide(frame, 0.08) == {Action.SHOOT, Action.RIGHT, Action.JUMP}
-
-
 def test_does_not_roll_because_an_enemy_walks_up_to_her():
     dodger = Dodger()
     for frame in range(30):
@@ -97,10 +89,6 @@ def test_ignores_a_body_standing_near_her():
         assert dodger.decide(frame_state, frame / 60) is None
 
 
-def test_ignores_a_floor_explosive_far_away():
-    assert Dodger().decide(state(hazards=(Position(100, 178),)), 0) is None
-
-
 def test_learns_a_wall_and_jumps_the_other_way():
     dodger = Dodger()
     fly(dodger, (32, 195))  # dodges RIGHT but never moves: a wall
@@ -116,27 +104,11 @@ def test_uses_a_bomb_only_against_several_bullets():
     assert Action.BOMB not in fly(Dodger(), *paths, bombs=0)[0]
 
 
-def test_cornered_rolls_instead_of_waiting_for_a_bomb():
-    dodger = Dodger()
-    dodger._walls[Action.RIGHT] = ANNIE.x  # right screen edge
-    near = state(hazards=(Position(170, 178),))
-    assert dodger.decide(near, 0) == {Action.SHOOT}  # starts rolling at once
-
-
-def test_cornered_picks_up_a_bomb_under_her_feet():
-    dodger = Dodger()
-    dodger._walls[Action.RIGHT] = ANNIE.x
-    at_feet = state(hazards=(Position(195, 178),))
-    taps = [dodger.decide(at_feet, t) for t in (0.0, 0.07, 0.12, 0.17)]
-    assert taps == [{Action.SHOOT}, set(), {Action.SHOOT}, set()]
-    assert dodger.pickups == 1
-
-
 def test_learns_the_wall_while_rolling():
     dodger = Dodger()
-    dodger.decide(state(hazards=(Position(180, 178),)), 0)  # dodge right
+    _, start = fly(dodger, (32, 195))  # rolls right
     for step in range(30):  # she does not move: wall on the right
-        dodger.decide(state(), 0.02 + step / 60)
+        dodger.decide(state(), start + step / 60)
     assert dodger._walls.get(Action.RIGHT) == ANNIE.x
 
 

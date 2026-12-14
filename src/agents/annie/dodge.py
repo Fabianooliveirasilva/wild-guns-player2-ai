@@ -22,8 +22,6 @@ DODGE_LEAD = 0.5  # seconds before arrival to start moving
 MIN_VY = 15.0  # pixels/second; slower objects are not incoming bullets
 MIN_TRACK = 0.05  # seconds of movement needed to estimate the velocity
 MAX_STEP = 30  # pixels between frames; more means the slot was reused
-HAZARD_DX = 40  # a floor explosive this close must be jumped over
-HAZARD_DY = 12
 
 # The roll: SHOOT first (so JUMP is not a plain jump), then the direction,
 # then one JUMP press. (start, end) in seconds.
@@ -33,10 +31,6 @@ ROLL_FOR = 0.55
 BLOCKED_AFTER = 0.35  # seconds without moving once the roll has started: wall
 WALL_DX = 30  # this close to a known wall there is no room to escape
 
-PICKUP_DX = 10  # bomb this close is under her feet
-PICKUP_TAPS = ((0.0, 0.05), (0.10, 0.15))  # SHOOT pressed during these
-PICKUP_FOR = 0.25
-
 BOMB_THREATS = 3  # bullets arriving together that justify a bomb
 BOMB_PRESS = 0.1
 BOMB_COOLDOWN = 8.0
@@ -44,7 +38,7 @@ BOMB_COOLDOWN = 8.0
 # Machine gun: single fast shots are a noisy signal, so only a burst counts
 # (measured: 42% of burst alarms preceded a hit, against 26% for one shot).
 BURST_SHOTS = 3
-BULLET, FLOOR, FALL = "bullet", "floor", "fall"
+BULLET, FALL = "bullet", "fall"
 Threat = tuple[float, float, str]  # seconds to arrival, x, kind
 Track = list[tuple[float, Position]]
 OPPOSITE = {Action.LEFT: Action.RIGHT, Action.RIGHT: Action.LEFT}
@@ -61,9 +55,7 @@ class Dodger:
         self._walls: dict[Action, int] = {}  # learned limits of the stage
         self._bomb_start = float("-inf")
         self.escapes = 0
-        self.pickups = 0
         self.incoming: list[Projectile] = []  # bullets coming down this frame
-        self._picking = False
 
     def decide(self, state: GameState, now: float) -> set[Action] | None:
         """Buttons to hold while escaping, or None when there is no danger."""
@@ -74,8 +66,6 @@ class Dodger:
         self._forget_passed_walls(annie.x)
         elapsed = now - self._start
         if elapsed < self._duration:
-            if self._picking:
-                return self._pickup_buttons(elapsed)
             if self._blocked(annie.x, now, elapsed):
                 self._walls[self._direction] = annie.x
                 self._duration = 0.0  # roll the other way
@@ -93,22 +83,8 @@ class Dodger:
         threat = min(threats)
         _, x, kind = threat
         away = Action.LEFT if x >= annie.x else Action.RIGHT
-        # Cornered with a bomb already under her feet: pick it up and throw it.
-        # Otherwise roll; she is invulnerable, so never stand waiting.
-        if (
-            kind == FLOOR
-            and self._near_wall(away, annie.x)
-            and abs(x - annie.x) <= PICKUP_DX
-        ):
-            self._start, self._duration, self._picking = now, PICKUP_FOR, True
-            self.pickups += 1
-            return self._pickup_buttons(0.0)
         self._begin(threat, annie, now)
         return self._buttons(0.0)
-
-    def _pickup_buttons(self, elapsed: float) -> set[Action]:
-        pressed = any(start <= elapsed < end for start, end in PICKUP_TAPS)
-        return {Action.SHOOT} if pressed else set()
 
     def _begin(self, threat: Threat, annie: Position, now: float) -> None:
         _, x, _ = threat
@@ -118,7 +94,6 @@ class Dodger:
         self._duration = ROLL_FOR
         self._start = self._moved_at = now
         self._moved_x = annie.x
-        self._picking = False
         self.escapes += 1
 
     def _buttons(self, elapsed: float) -> set[Action]:
@@ -179,12 +154,6 @@ class Dodger:
         if len(burst) >= BURST_SHOTS:
             found.append(min(burst))  # one escape, not a bomb, for the burst
         self._tracks = tracks
-        for hazard in state.hazards:
-            if (
-                abs(hazard.x - annie.x) <= HAZARD_DX
-                and abs(hazard.y - annie.y) <= HAZARD_DY
-            ):
-                found.append((0.0, hazard.x, FLOOR))
         return found
 
     def _track(self, thing: Projectile, now: float) -> Track:
