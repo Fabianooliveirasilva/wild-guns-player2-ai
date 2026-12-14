@@ -21,6 +21,9 @@ SHOOT_HOLD = 0.4  # seconds
 # chest of the tall robots.
 AIM_HEIGHTS = (-20, -36, -72, 0)
 BOSS_AIM_HEIGHTS = (0, -20, 20)  # bosses store their centre
+# Tough targets (still alive after LASSO_AFTER) are big robots: aim at the
+# head, as the player advised.
+ROBOT_HEAD = -80
 TRY_HEIGHT_FOR = 0.6  # seconds
 GIVE_UP_AFTER = 2.6  # seconds on target with no points: probably not an enemy
 IGNORE_FOR = 4.0
@@ -216,6 +219,8 @@ class CombatAgent:
             tried = int((now - self._on_target_since) / TRY_HEIGHT_FOR)
         if target.is_bullet:
             return target.position
+        if not target.is_boss and now - self._target_since >= LASSO_AFTER:
+            return Position(target.position.x, max(target.position.y + ROBOT_HEAD, 0))
         heights = BOSS_AIM_HEIGHTS if target.is_boss else AIM_HEIGHTS
         offset = heights[(self._height + tried) % len(heights)]
         return Position(target.position.x, max(target.position.y + offset, 0))

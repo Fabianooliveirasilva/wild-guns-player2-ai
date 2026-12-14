@@ -203,7 +203,10 @@ def test_lasso_on_a_target_still_alive_after_a_while():
 
     for step in range(int(LASSO_AFTER * 10)):
         assert Action.SHOOT in agent.decide(on_target(step), step / 10)
-    assert agent.decide(on_target(99), LASSO_AFTER + 0.1) == set()  # pause, then taps
+    # still alive: the crosshair goes up to the head, then the lasso
+    head = PlayerState(body=frame.annie.body, crosshair=Position(200, 20), score=99)
+    at_head = GameState(clint=frame.clint, annie=head, enemies=frame.enemies)
+    assert agent.decide(at_head, LASSO_AFTER + 0.1) == set()  # pause, then taps
     assert agent.lassos == 1
 
 
@@ -247,3 +250,11 @@ def test_ignores_a_leftover_body_that_earns_no_points():
     for step in range(60):  # 3 seconds beside a body that never gives points
         agent.decide(frame, step / 20)
     assert agent.melees == MELEE_TRIES + 1
+
+
+def test_aims_at_the_head_of_a_tough_target():
+    agent = CombatAgent()
+    frame = coop([(10, 200, 150)], annie_x=300, clint_x=220)
+    agent.decide(frame, 0)
+    point = agent._aim_point(agent.target, LASSO_AFTER + 0.1)
+    assert point == Position(200, 70)
