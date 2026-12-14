@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from agents.annie.dodge import Dodger
 from controllers.input_mapping.snes import Action
-from core.game_state.state import Enemy, GameState, Position
+from core.game_state.state import Enemy, GameState, Position, Projectile
 
 AIM_DEADZONE = 6  # pixels
 MAX_TARGET_DX = 256  # one screen; the camera position is unknown
@@ -39,6 +39,8 @@ LASSO_TAPS = 6
 LASSO_AFTER = 2.5  # seconds on a target that is still alive
 LASSO_COOLDOWN = 6.0
 TAP_REST = 0.3  # after a sequence, before another one
+MELEE_TRIES = 2  # bursts without points before a body is ignored (leftovers)
+MELEE_IGNORE_FOR = 5.0
 
 # Cooperation (pixels). Target costs are added to the crosshair distance.
 THREAT_DX = 40  # an enemy this close to Clint's column threatens him
@@ -62,6 +64,8 @@ class CombatAgent:
         self._last_lasso = float("-inf")
         self._target_since = 0.0
         self.melees = 0
+        self._melee_tries: tuple[int | None, int, int] = (None, 0, 0)
+        self._melee_ignored: dict[int, float] = {}
         self.lassos = 0
         self._score = 0
         self._height = 0  # index in the aim heights; kept while it earns points
@@ -82,7 +86,9 @@ class CombatAgent:
             return escape
         if now < self._taps_end:
             return self._tap_buttons(now)
-        if self._enemy_beside(state) and now >= self._taps_end + TAP_REST:
+        body = self._enemy_beside(state, now)
+        if body is not None and now >= self._taps_end + TAP_REST:
+            self._count_melee(body, state.annie.score or 0, now)
             self.melees += 1
             return self._start_taps(now, MELEE_TAPS, pause=0.0)
         self.target = self._select_target(state, now)
@@ -120,17 +126,31 @@ class CombatAgent:
             return False
         return self.target.is_boss or now - self._target_since >= LASSO_AFTER
 
-    def _enemy_beside(self, state: GameState) -> bool:
-        """Any body within reach. Knife bandits next to her have an inactive
+    def _enemy_beside(self, state: GameState, now: float) -> Projectile | None:
+        """A body within reach. Knife bandits next to her have an inactive
         animation counter, so they are not in state.enemies (recorded)."""
         annie = state.annie.body
         bombs = set(state.hazards)
-        return any(
-            body.position not in bombs
-            and abs(body.position.x - annie.x) <= MELEE_DX
-            and -MELEE_BELOW <= annie.y - body.position.y <= MELEE_ABOVE
-            for body in state.bodies
-        )
+        for body in state.bodies:
+            if (
+                body.position not in bombs
+                and self._melee_ignored.get(body.slot, 0) <= now
+                and abs(body.position.x - annie.x) <= MELEE_DX
+                and -MELEE_BELOW <= annie.y - body.position.y <= MELEE_ABOVE
+            ):
+                return body
+        return None
+
+    def _count_melee(self, body: Projectile, score: int, now: float) -> None:
+        """Ignore a body after bursts that earn nothing (dead leftovers)."""
+        slot, tries, start_score = self._melee_tries
+        if slot != body.slot or score > start_score:
+            self._melee_tries = (body.slot, 1, score)
+        elif tries + 1 > MELEE_TRIES:
+            self._melee_ignored[body.slot] = now + MELEE_IGNORE_FOR
+            self._melee_tries = (None, 0, score)
+        else:
+            self._melee_tries = (slot, tries + 1, start_score)
 
     def _select_target(self, state: GameState, now: float) -> Enemy | None:
         bullets = [

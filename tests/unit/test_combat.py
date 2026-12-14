@@ -3,6 +3,7 @@ from agents.annie.combat import (
     REPOSITION_EVERY,
     REPOSITION_FOR,
     LASSO_AFTER,
+    MELEE_TRIES,
     SHOOT_HOLD,
     TRY_HEIGHT_FOR,
     CombatAgent,
@@ -230,3 +231,11 @@ def test_no_gun_butt_against_a_bomb_on_the_floor():
     )
     agent.decide(frame, 0)
     assert agent.melees == 0
+
+
+def test_ignores_a_leftover_body_that_earns_no_points():
+    agent = CombatAgent()
+    frame = coop([(8, 170, 160)], annie_x=160, annie_y=182)
+    for step in range(60):  # 3 seconds beside a body that never gives points
+        agent.decide(frame, step / 20)
+    assert agent.melees == MELEE_TRIES + 1
