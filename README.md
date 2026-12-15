@@ -1,36 +1,38 @@
 # Wild Guns Player 2 AI
 
-Uma IA joga com a Annie (Player 2) em Wild Guns (SNES), no RetroArch. Você joga com o Clint (Player 1).
+**English** · [Português](README.pt-BR.md) · [Español](README.es.md)
 
-A Annie atira, acompanha o parceiro, esquiva, usa o laço, a coronhada e as bombas, e tem regras próprias para vários chefes. Ela não é invencível: veja as [limitações](#limitações).
+An AI plays Annie (Player 2) in Wild Guns (SNES) on RetroArch. You play Clint (Player 1).
 
-## O que é preciso
-- RetroArch 1.22 ou mais novo, com o core **Snes9x**.
-- Python 3.10 ou mais novo.
-- A ROM **Wild Guns (USA)** (CRC32 `85d8d14`), obtida legalmente. Ela não faz parte deste repositório. Outras versões usam outros endereços de memória e não funcionam.
+Annie shoots, stays with her partner, dodges, uses the lasso, the gun butt and bombs, and has her own rules for several bosses. She is not invincible: see [limitations](#limitations).
 
-Não há outras dependências: o programa usa só a biblioteca padrão do Python.
+## Requirements
+- RetroArch 1.22 or newer, with the **Snes9x** core.
+- Python 3.10 or newer.
+- The **Wild Guns (USA)** ROM (CRC32 `85d8d14`), obtained legally. It is not part of this repository. Other versions use different memory addresses and do not work.
 
-## Instalação
+There are no other dependencies: the program uses only the Python standard library.
+
+## Installation
 
 ### Linux
 ```
 flatpak install flathub org.libretro.RetroArch
-sudo apt install python3-tk          # necessário para a janela
+sudo apt install python3-tk          # needed for the window
 ```
-No RetroArch, instale o core Snes9x pelo atualizador online.
+In RetroArch, install the Snes9x core with the Online Updater.
 
 ### Windows
-1. Instale o RetroArch pelo instalador oficial e o core Snes9x pelo atualizador online.
-2. Instale o Python pelo site python.org, marcando **Add Python to PATH**. A janela (tkinter) já vem junto.
-3. Nos comandos abaixo, use `py` no lugar de `python3`.
+1. Install RetroArch with the official installer, then the Snes9x core with the Online Updater.
+2. Install Python from python.org, ticking **Add Python to PATH**. The window toolkit (tkinter) is included.
+3. In the commands below, use `py` instead of `python3`.
 
-O Windows **ainda não foi testado**. Siga o roteiro em [docs/TESTING.md](docs/TESTING.md).
+Windows **has not been tested yet**. Follow the checklist in [docs/TESTING.md](docs/TESTING.md) (in Portuguese).
 
-## Configuração do RetroArch
-Em *Settings → Network*, ligue **Network Commands** e **Network RetroPad**, este **somente para o User 2**.
+## RetroArch setup
+In *Settings → Network*, turn on **Network Commands** and **Network RetroPad**, the latter **for User 2 only**.
 
-Se os nomes do menu forem diferentes, feche o RetroArch e confira estas linhas no `retroarch.cfg`:
+If your menu names differ, close RetroArch and check these lines in `retroarch.cfg`:
 ```
 network_cmd_enable = "true"
 network_cmd_port = "55355"
@@ -40,49 +42,50 @@ network_remote_enable_user_p1 = "false"
 network_remote_enable_user_p2 = "true"
 pause_nonactive = "false"
 ```
-A última linha impede que o jogo pause quando você clica na janela da Annie.
+The last line keeps the game from pausing when you click Annie's window.
 
-Os controles do jogo devem estar no padrão: **Y** atira, **B** pula, **X** solta a bomba.
+The game controls must be the default ones: **Y** shoots, **B** jumps, **X** drops a bomb.
 
-## Como jogar
-1. Abra o Wild Guns no RetroArch e comece uma partida de **dois jogadores**.
-2. Na pasta do projeto, abra a janela:
+## How to play
+1. Open Wild Guns in RetroArch and start a **two-player** game.
+2. In the project folder, open the window:
    ```
    python3 apps/desktop/main.py
    ```
-3. Clique em **Iniciar a Annie**. **Parar a Annie** (ou fechar a janela) solta todos os botões do Player 2.
+3. Click **Iniciar a Annie** (start Annie). **Parar a Annie** (stop), or closing the window, releases every Player 2 button.
 
-A janela tem duas opções, que valem no próximo *Iniciar*:
+The window is in Portuguese. Its two options apply on the next start:
 
-| Opção | Efeito |
+| Option | Values | Effect |
+|---|---|---|
+| Cooperação (cooperation) | Baixa, Normal, Alta (low, normal, high) | How much Annie favours enemies near Clint and stays close to him |
+| Dificuldade (difficulty) | Fácil, Normal, Máxima (easy, normal, maximum) | Reaction time: 0.45 s, 0.2 s, immediate |
+
+Without the window: `python3 scripts/run_annie.py` (Ctrl+C stops).
+
+Run **only one** program controlling Annie at a time.
+
+## Troubleshooting
+| Symptom | What to check |
 |---|---|
-| Cooperação | Quanto a Annie prioriza inimigos perto do Clint e fica perto dele |
-| Dificuldade | Tempo de reação: Fácil (0,45 s), Normal (0,2 s), Máxima (imediata) |
+| "Sem resposta do RetroArch" (no answer from RetroArch) | RetroArch is open and *Network Commands* is on, port 55355 |
+| "O jogo não é o Wild Guns" (the game is not Wild Guns) | The loaded content |
+| Annie does not move | *Network RetroPad* is on for User 2; a stage is running with Player 2 in it |
+| "Jogo pausado" (game paused) when you click the window | `pause_nonactive = "false"` |
+| Errors | `logs/annie.log` |
 
-Sem janela: `python3 scripts/run_annie.py` (Ctrl+C para).
+## Limitations
+- The behaviour was tuned by playing; several rules are not yet confirmed in game. The list is in [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md).
+- The camera position is unknown, which limits how screen corners are computed.
+- New enemies without their own rule are treated as ordinary ones.
 
-Rode **um só** programa que controle a Annie por vez.
-
-## Problemas comuns
-| Sintoma | O que conferir |
-|---|---|
-| "Sem resposta do RetroArch" | RetroArch aberto e *Network Commands* ligado na porta 55355 |
-| "O jogo não é o Wild Guns" | O conteúdo carregado |
-| A Annie não se mexe | *Network RetroPad* ligado para o User 2; uma fase em andamento com o Player 2 na partida |
-| "Jogo pausado" ao clicar na janela | `pause_nonactive = "false"` |
-| Erros | `logs/annie.log` |
-
-## Limitações
-- O comportamento foi ajustado jogando; várias regras ainda não foram confirmadas em jogo. A lista está em [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md).
-- A posição da câmera é desconhecida, o que limita o cálculo de cantos da tela.
-- Inimigos novos, sem regra própria, são tratados como comuns.
-
-## Desenvolvimento
+## Development
 ```
 pip install pytest
 python3 -m pytest
-python3 scripts/record.py    # joga gravando a memória, para análise
+python3 scripts/record.py    # plays while recording memory, for analysis
 ```
-- [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md): situação atual e pendências.
-- [docs/TECHNICAL_RESEARCH.md](docs/TECHNICAL_RESEARCH.md): protocolos e mapa de memória.
-- [profiles/wild_guns/memory_map.json](profiles/wild_guns/memory_map.json): endereços e regras por inimigo.
+The project documents are written in Portuguese:
+- [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md): current state and open items.
+- [docs/TECHNICAL_RESEARCH.md](docs/TECHNICAL_RESEARCH.md): protocols and memory map.
+- [profiles/wild_guns/memory_map.json](profiles/wild_guns/memory_map.json): addresses and per-enemy rules.
