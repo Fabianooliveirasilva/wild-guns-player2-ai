@@ -664,7 +664,7 @@ def test_lassos_both_side_guns_and_goes_back_to_the_orb():
     assert {9, 10} <= set(seen) and seen[-1] == 8
 
 
-def claw(agent, ys, claw_x, annie_x):
+def claw(agent, ys, claw_x, annie_x, home=None):
     frames = []
     for i, y in enumerate(ys):
         core = Enemy(8, Position(128, 72), is_boss=True, is_head=True, arena=True)
@@ -672,6 +672,7 @@ def claw(agent, ys, claw_x, annie_x):
             state(annie_x=annie_x, clint_x=110),
             enemies=(core,),
             claws=(Projectile(11, Position(claw_x, y)),),
+            home=home,
         )
         frames.append(agent.decide(frame, i / 30))
     return frames
@@ -723,14 +724,22 @@ def test_lassos_the_green_core_and_keeps_shooting():
     assert agent.lassos == 2
 
 
-def test_double_jumps_straight_up_in_the_middle_when_the_spray_starts():
+def test_rolls_to_the_corner_when_the_spray_catches_her_away_from_it():
     agent = CombatAgent()
-    frame = replace(state(annie_x=130, clint_x=60), home=128, spray=True)
-    pressed = [agent.decide(frame, i / 60) for i in range(60)]
-    moves = {Action.LEFT, Action.RIGHT, Action.SHOOT}
-    assert not set().union(*pressed) & moves
-    jumps = [Action.JUMP in a for a in pressed]
-    assert sum(b and not a for a, b in zip(jumps, jumps[1:])) == 2
+    frame = replace(state(annie_x=200, clint_x=60), home=244, spray=True)
+    pressed = set().union(*[agent.decide(frame, i / 60) for i in range(12)])
+    assert {Action.SHOOT, Action.JUMP, Action.RIGHT} <= pressed
+
+
+def test_stays_shooting_in_the_corner_during_the_spray():
+    frame = replace(state([(10, 150, 40)], annie_x=244), home=244, spray=True)
+    actions = CombatAgent().decide(frame, 0)
+    assert Action.SHOOT in actions and Action.JUMP not in actions
+
+
+def test_rolls_through_a_claw_when_the_corner_is_behind_her():
+    pressed = set().union(*claw(CombatAgent(), range(FLOOR - 140, FLOOR - 40, 8), 224, 244, home=244))
+    assert Action.JUMP in pressed and Action.LEFT in pressed
 
 
 def test_goes_back_to_the_middle_in_the_last_fight():
@@ -738,7 +747,7 @@ def test_goes_back_to_the_middle_in_the_last_fight():
     frame = replace(state(annie_x=200, clint_x=10), home=128)
     assert agent.decide(frame, 0) == {Action.LEFT}
     assert agent.decide(replace(state(annie_x=150), home=128), 0.1) == {Action.LEFT}
-    assert Action.SHOOT in agent.decide(replace(state([(10, 150, 40)], annie_x=134), home=128), 0.2)
+    assert Action.SHOOT in agent.decide(replace(state([(10, 150, 40)], annie_x=130), home=128), 0.2)
 
 
 def stick(x):
@@ -981,3 +990,39 @@ def test_times_the_jump_from_the_moment_he_lands_in_the_corner():
             break
     arrival = 1.0 + 155 / 360
     assert jumped is not None and 0.3 <= arrival - jumped <= 0.55
+
+
+def crowd(count, bombs):
+    frame = state([(10 + i, 150 + 15 * i, 40) for i in range(count)])
+    return replace(frame, annie=replace(frame.annie, bombs=bombs))
+
+
+def test_spends_a_bomb_on_a_crowd_only_when_she_cannot_carry_more():
+    assert CombatAgent().decide(crowd(5, bombs=5), 0) == {Action.BOMB}
+    for frame in (crowd(4, bombs=5), crowd(5, bombs=4)):
+        assert Action.BOMB not in CombatAgent().decide(frame, 0)
+
+
+def gold(slot, x):
+    return Enemy(slot, Position(x, 168), is_subboss=True, no_lasso=True, corner=True)
+
+
+def test_walks_to_the_corner_away_from_the_robots_and_stays_there():
+    agent = CombatAgent()
+    robots = (gold(8, 112), gold(9, 190))
+    for i, x in enumerate(range(230, 300, 10)):
+        frame = replace(state(annie_x=x, clint_x=60), enemies=robots)
+        assert agent.decide(frame, i / 10) == {Action.RIGHT}
+    cornered = replace(state(annie_x=300, clint_x=60), enemies=robots)
+    for i in range(20):
+        actions = agent.decide(cornered, 0.8 + i / 10)
+    assert Action.SHOOT in actions  # arrived: shoot, do not follow Clint back
+
+
+def test_crosses_to_the_other_corner_if_a_robot_comes_to_hers():
+    agent = CombatAgent()
+    far = replace(state(annie_x=300), enemies=(gold(8, 112),))
+    for i in range(20):
+        agent.decide(far, i / 10)
+    close = replace(state(annie_x=300), enemies=(gold(8, 280),))
+    assert agent.decide(close, 2.1) == {Action.LEFT}

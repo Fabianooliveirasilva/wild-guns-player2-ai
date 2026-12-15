@@ -116,7 +116,10 @@ class StateReader:
         for kind, point in self._weak_points.items():
             if "home" in point and any(True for _ in self._of_type(block, kind)):
                 spray = self._of_type(block, int(point["spray_type"], 16))
-                return {"home": point["home"], "spray": any(True for _ in spray)}
+                annie = self._position(block, self._slots["annie"])
+                x = annie.x if annie else 0
+                home = min(point["home"], key=lambda corner: abs(corner - x))
+                return {"home": home, "spray": any(True for _ in spray)}
         return {}
 
     def _annie_state(self, block: bytes) -> int:
@@ -233,6 +236,7 @@ class StateReader:
                     "lasso_only": boss.get("lasso_only", False),
                     "sweep": tuple(boss.get("sweep", ())),
                     "bomb_pair": boss.get("bomb_pair", False),
+                    "corner": boss.get("corner", False),
                 }
                 enemies.append(
                     Enemy(

@@ -2,7 +2,7 @@
 
 Fases 1 a 4 e 6 feitas; Fase 5 (sobrevivência) parcial; Fase 7 (instalação, documentação final, Windows) não começada.
 
-O jogador fez duas partidas pausando para orientar. Na primeira, o comportamento de cada fase e chefe foi implementado; a segunda serviu para refinar.
+O jogador fez duas partidas pausando para orientar (implementação e refino) e uma terceira no modo hard.
 
 ## Como rodar
 ```
@@ -25,6 +25,16 @@ Corrigidos na segunda partida, **sem confirmação posterior em jogo**:
 - garras do último chefe (mergulho previsto pela velocidade; sem laço com elas na tela);
 - passada com faca do chefe voador (pulo cronometrado desde o pouso).
 
+## Partida no hard
+10 quedas em ~28 minutos gravados, nenhuma presa em laço, por garra ou por orbe, sem causa dominante: 3 com impacto de tiros no chão, 2 com o objeto `0x60` correndo pelo chão (a coronhada sai tarde), 1 tiro rápido, 1 labareda, 1 míssil e outras sem causa clara. As vidas (`$7E1FB6`) não mudaram nas gravações, então não servem para contar mortes; conte quedas (`$7E1104` = `0x10`).
+
+Ajustes feitos durante e depois dessa partida, **sem confirmação em jogo**:
+- com 5 bombas, soltar uma quando houver 5 ou mais inimigos;
+- torres laterais do chefe final: mira ~40 px abaixo da posição na memória;
+- rajada do chefe aranha: ficar no canto mais próximo (rolando até lá);
+- robôs dourados (`0x30`): lutar do canto da tela (andar até não avançar mais);
+- mísseis (`0x40`) entram na esquiva de bombas.
+
 ## Onde ficam os dados de cada inimigo
 `profiles/wild_guns/memory_map.json`:
 - `sub_bosses`: identificados por categoria e tipo (altura da mira, altura do laço, distância a manter, coronhada).
@@ -43,6 +53,8 @@ Para um inimigo novo: pausar com ele na tela, ler o tipo e a categoria na tabela
 - Dinamite: alcance de 130 px e prazo de 1,1 s para buscá-la; o segundo toque duplo de reserva talvez seja desnecessário.
 
 ## Problemas conhecidos
+- Objeto `0x60` (categoria `0x03`) vindo pelo chão: a coronhada começa tarde. Testar um alcance maior, como o do carrinho.
+- A posição da câmera é desconhecida; "canto" é deduzido (fases sem rolagem) ou descoberto andando.
 - O laço deixa a Annie parada por ~0,9 s (estado `0x0C`); em outras lutas com ataque rápido ele pode ser fatal.
 - Muitos toques seguidos no Y lançam o laço: perto de um item usar toques isolados ou o ritmo da coronhada (3 e pausa).
 - Inimigos sem altura própria (`aim_heights`) podem receber a mira alta demais, como os drones verdes.

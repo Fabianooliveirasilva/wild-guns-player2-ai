@@ -366,7 +366,7 @@ def test_last_boss_spray_is_not_rolled_like_ordinary_bullets():
     add_object(block, 8, 128, 72, 0x34, 0xFE)
     add_object(block, 32, 116, 84, 0x1E, 0x58)
     state = StateReader(FakeNci(bytes(block))).read()
-    assert state.home == 128 and state.spray and state.projectiles == ()
+    assert state.home == 244 and state.spray and state.projectiles == ()  # her side
 
 
 def test_mining_bonus_targets_rocks_but_not_their_fragments():
@@ -499,3 +499,23 @@ def test_reports_picking_up_and_throwing_a_stick():
         block[0x1104 - START] = value
         state = StateReader(FakeNci(bytes(block))).read()
         assert (state.picking_up, state.throwing) == (picking, throwing)
+
+
+def test_side_guns_hang_below_their_stored_position():
+    block = bytearray(make_block(FRAME))
+    add_object(block, 9, 128, 23, 0x24, 0xEC, counter=6)
+    (gun,) = StateReader(FakeNci(bytes(block))).read().enemies
+    assert (gun.heights[0], gun.lasso_height, gun.lasso_only) == (42, 42, True)
+
+
+def test_gold_robots_send_her_to_the_corner():
+    block = bytearray(make_block(FRAME))
+    add_object(block, 8, 212, 168, 0x24, 0x30, counter=14)
+    (robot,) = StateReader(FakeNci(bytes(block))).read().enemies
+    assert robot.corner and robot.is_subboss and robot.no_lasso
+
+
+def test_falling_missiles_count_as_bombs():
+    block = bytearray(make_block(FRAME))
+    add_object(block, 25, 133, 97, 0x07, 0x40)
+    assert [b.slot for b in StateReader(FakeNci(bytes(block))).read().bombs] == [25]

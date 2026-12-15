@@ -49,8 +49,15 @@ HOLDING_FOR = 4.0  # seconds: give up if no throw was ever seen
 BOMB_PRESS = 0.3  # a 0.1 s tap was once ignored by the game (recorded)
 BOMB_RETRY = 1.5  # seconds before pressing again if no bomb was spent
 BOMB_AGAIN = 10.0  # seconds before spending another on the same towers
-HOME_FAR = 32  # walk back to the home spot when farther than this
-HOME_NEAR = 12  # ...until this close
+# Told by the player: with a full stock the next bomb is wasted, so spend one
+# when the screen is crowded (5 or more at once: ~5% of the time, recorded).
+FULL_BOMBS = 5
+CROWD = 5
+ON_SCREEN_DX = 160
+CORNER_CLEAR = 48  # a robot this close to her corner sends her across
+CORNER_LEFT = 16  # pixels away from the corner that mean walking back
+HOME_FAR = 12  # walk back to the home spot when farther than this
+HOME_NEAR = 4  # ...until this close
 CLAW_CLEAR = 44  # pixels to keep from the column of a raised claw
 CLAW_RAISED = 110  # this far above her base it is about to come down
 FLAME_CLEAR = 56  # pixels to keep from a flame resting on the floor
@@ -143,6 +150,10 @@ class CombatAgent:
         self._retreat_since = 0.0
         self._mash = False
         self._homing = False
+        self._corner_side = 0
+        self._corner_x: int | None = None
+        self._corner_at = 0
+        self._corner_since = 0.0
         self._bomb_start = float("-inf")
         self._bombs_before: int | None = None
         self._landed: dict[int, float] = {}
@@ -160,7 +171,7 @@ class CombatAgent:
         self._mash = False
         if state.vulcan:
             return self._vulcan_fire(state, now)
-        if self._bomb_towers(state, now):
+        if self._spend_bomb(state, now):
             return {Action.BOMB}
         escape = self.dodger.decide(state, now)
         if escape is not None:
@@ -170,7 +181,7 @@ class CombatAgent:
         if retreat is None and self.dodger.bombs_falling:
             retreat = self.dodger.open_side(state)  # no room in a corner
         if retreat is None:
-            retreat = self._go_home(state)
+            retreat = self._go_home(state) or self._go_to_corner(state, now)
         if retreat is not None:
             return {retreat}  # walking needs SHOOT released
         throw = self._throw(state, now)
@@ -185,7 +196,7 @@ class CombatAgent:
             return gun_butt(now - self._melee_start)
         self.target = self._select_target(state, now)
         # Following Clint would walk under a shooter or out of the safe spot.
-        shooters = any(e.reach for e in state.enemies) or flying_threat(state)
+        shooters = any(e.reach or e.corner for e in state.enemies) or flying_threat(state)
         stay = state.bonus or state.home is not None or shooters
         walk = None if stay else self._walk_direction(state, now)
         if walk and self._far_from_clint(state):
@@ -246,14 +257,21 @@ class CombatAgent:
         phase = (now - self._aimed_at) % (THROW_RELEASE + THROW_PRESS)
         return set() if phase < THROW_RELEASE else {Action.SHOOT}
 
-    def _bomb_towers(self, state: GameState, now: float) -> bool:
-        """Whether to hold BOMB: the player's advice for the two towers."""
+    def _spend_bomb(self, state: GameState, now: float) -> bool:
+        """Whether to hold BOMB: two towers, or a crowd with a full stock."""
         if now - self._bomb_start < BOMB_PRESS:
             return True
         towers = sum(e.bomb_pair for e in state.enemies)
         spent = state.annie.bombs != self._bombs_before
         wait = BOMB_AGAIN if spent else BOMB_RETRY
-        if towers < 2 or not state.annie.bombs or now - self._bomb_start < wait:
+        x = state.annie.body.x
+        crowded = (
+            not state.bonus
+            and (state.annie.bombs or 0) >= FULL_BOMBS
+            and sum(abs(e.position.x - x) < ON_SCREEN_DX for e in state.enemies) >= CROWD
+        )
+        worth_it = towers >= 2 or crowded
+        if not worth_it or not state.annie.bombs or now - self._bomb_start < wait:
             return False
         self._bomb_start, self._bombs_before = now, state.annie.bombs
         return True
@@ -297,6 +315,36 @@ class CombatAgent:
             return None
         return Action.RIGHT if gap > 0 else Action.LEFT
 
+    def _go_to_corner(self, state: GameState, now: float) -> Action | None:
+        """Walk away from the robots until the screen edge stops her.
+
+        The camera position is unknown, so the corner is wherever she can
+        no longer advance."""
+        robots = [e.position.x for e in state.enemies if e.corner]
+        if not robots:
+            self._corner_side = 0
+            return None
+        x = state.annie.body.x
+        crowded = self._corner_x is not None and any(
+            abs(at - x) < CORNER_CLEAR for at in robots
+        )
+        if not self._corner_side or crowded:
+            away = 1 if x >= sum(robots) / len(robots) else -1
+            self._corner_side = -self._corner_side if crowded else away
+            self._corner_x = None
+            self._corner_at, self._corner_since = x, now
+        if self._corner_x is not None:
+            if abs(x - self._corner_x) <= CORNER_LEFT:
+                return None
+            self._corner_x = None  # a dodge took her out of it
+            self._corner_at, self._corner_since = x, now
+        if x != self._corner_at:
+            self._corner_at, self._corner_since = x, now
+        elif now - self._corner_since > STUCK_AFTER:
+            self._corner_x = x
+            return None
+        return Action.RIGHT if self._corner_side > 0 else Action.LEFT
+
     def _retreat(self, state: GameState, now: float) -> Action | None:
         """Step away from a red robot or a resting flame, crossing if cornered."""
         annie = state.annie.body
@@ -304,7 +352,8 @@ class CombatAgent:
         dangers += [
             (c.position.x, CLAW_CLEAR)
             for c in state.claws
-            if annie.y - c.position.y >= CLAW_RAISED
+            # With a safe corner to hold, only a diving claw moves her.
+            if annie.y - c.position.y >= CLAW_RAISED and state.home is None
         ]
         dangers += [
             (d.position.x, DYNAMITE_BLAST)

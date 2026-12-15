@@ -36,7 +36,7 @@
     {"name": "big ship", "type": "0xe2", "categories": ["0x24"],
      "heights": [-4, 6, -14], "lasso_height": -4, "ignore_counter": true},
     {"name": "side machine gun", "type": "0xec", "categories": ["0x24"],
-     "heights": [-8, 0, -16], "lasso_height": -8, "ignore_counter": true,
+     "heights": [42, 32, 52], "lasso_height": 42, "ignore_counter": true,
      "lasso_only": true},
     {"name": "lever man", "type": "0x06", "categories": ["0x26"],
      "heights": [-24, -40, -12], "lasso": false, "urgent": true},
@@ -58,7 +58,9 @@
      "heights": [-28, -44, -14], "lasso_height": -28, "urgent": true,
      "ignore_counter": true, "strike": [36, 30]},
     {"name": "side tower", "type": "0x22", "categories": ["0x24", "0x25"],
-     "heights": [-30, -46, -16], "lasso": false, "reach": 44, "bomb_pair": true}
+     "heights": [-30, -46, -16], "lasso": false, "reach": 44, "bomb_pair": true},
+    {"name": "gold robot", "type": "0x30", "categories": ["0x24"],
+     "heights": [-56, -72, -36], "lasso": false, "corner": true}
   ],
   "tied": {"address": "0x1104", "value": "0x1c"},
   "weak_points": [
@@ -71,13 +73,13 @@
     {"name": "final boss orb", "type": "0xea", "ignore_counter": true},
     {"name": "green core", "type": "0xfe", "arena": true, "ignore_counter": true,
      "any_category": true, "lasso_height": 0,
-     "home": 128, "spray_type": "0x58"},
+     "home": [12, 244], "spray_type": "0x58"},
     {"name": "machine gun turret", "type": "0xc0", "urgent": true}
   ],
   "bonus_stage": {"annie_type": "0x04", "categories": ["0x00", "0x01"],
                   "ignored_types": ["0x00", "0x10", "0x18", "0x40", "0x52", "0x54", "0x56"],
                   "bag_type": "0x2a"},
-  "bomb_types": ["0x42", "0xc8", "0xca", "0xd8"],
+  "bomb_types": ["0x40", "0x42", "0xc8", "0xca", "0xd8"],
   "hazard_types": ["0x3c", "0x58"],
   "dynamite_type": "0x46",
   "claw_type": "0xfa",

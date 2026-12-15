@@ -45,6 +45,7 @@ class Enemy:
     lasso_only: bool = False  # tie it up, then go back to the main target
     sweep: tuple[int, ...] = ()  # x offsets to aim at in turn
     bomb_pair: bool = False  # two of these on screen are worth a bomb
+    corner: bool = False  # fight it from the corner of the screen
     arena: bool = False  # its stage does not scroll: x is the screen x
 
 

@@ -59,7 +59,7 @@ SWOOP_FAR = 40
 SWOOP_WAIT = 1.0
 SWOOP_SPEED = 360.0
 SWOOP_RISE = 0.45
-SPRAY_DX = 32  # this close to the middle, jump straight up through the spray
+SPRAY_DX = 24  # this close to the corner she is clear of the spray
 SPRAY_HOLD = 0.4  # seconds: the shots blink between bursts
 # The claws bob up to ~50 px while idle and home in on a player as they drop.
 CLAW_STARTS = 125  # pixels above her base: below this it is really coming down
@@ -261,14 +261,21 @@ class Dodger:
         self.bombs_falling = now - self._fell_at < BOMB_FALL_HOLD
 
     def _watch_spray(self, state: GameState, now: float) -> None:
-        """Double jump straight up in the middle while the spray lasts."""
+        """The spray spares only the corners: roll there if caught away."""
         if state.spray:
             self._sprayed_at = now
-        rested = now - self._jump_start >= GUN_JUMP_FOR + GUN_JUMP_REST
-        if state.home is None or now - self._sprayed_at >= SPRAY_HOLD or not rested:
+        if state.home is None or now - self._sprayed_at >= SPRAY_HOLD:
             return
-        if abs(state.annie.body.x - state.home) <= SPRAY_DX:
-            self._start_jump(None, state.annie.body.x, now)
+        x = state.annie.body.x
+        if abs(x - state.home) > SPRAY_DX and now - self._start >= ROLL_FOR:
+            self._roll(Action.RIGHT if state.home > x else Action.LEFT, x, now)
+
+    def _roll(self, direction: Action, x: int, now: float) -> None:
+        self._direction = direction
+        self._duration = ROLL_FOR
+        self._start = self._moved_at = now
+        self._moved_x = x
+        self.escapes += 1
 
     def _watch_swoop(self, state: GameState, now: float) -> None:
         annie, flyer = state.annie.body, state.flyer
@@ -322,7 +329,14 @@ class Dodger:
             drift = (here.x - was.x) * (annie.y - here.y) / fallen
             landing = here.x + max(-CLAW_MAX_DRIFT, min(drift, CLAW_MAX_DRIFT))
             if abs(landing - annie.x) <= BOMB_DX and now - self._start >= ROLL_FOR:
-                self._begin((0.0, landing, BULLET), annie, now)
+                away = Action.LEFT if landing >= annie.x else Action.RIGHT
+                if state.home is not None:  # no room behind her: roll through
+                    edge = ARENA_WIDTH if away == Action.RIGHT else 0
+                    if abs(edge - annie.x) < ROLL_DISTANCE / 2:
+                        away = OPPOSITE[away]
+                    self._roll(away, annie.x, now)
+                else:
+                    self._begin((0.0, landing, BULLET), annie, now)
                 return
 
     def _escape_bomb(self, state: GameState, x: int, now: float) -> None:
