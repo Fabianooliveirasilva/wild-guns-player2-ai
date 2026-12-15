@@ -1,6 +1,16 @@
 # Changelog
 
-## [Não lançado] — Fase 6
+## [Não lançado] — Fase 7 (em andamento)
+### Adicionado
+- Instalação, configuração, uso e problemas comuns no README; roteiro de validação no Windows.
+
+## Ajustes por partidas guiadas
+### Adicionado
+- Regras por chefe e subchefe (tabela no perfil), itens, fases bônus, dinamite devolvida e bombas.
+- Esquivas de chamas, bombas, garras, laços e investidas.
+- Gravação em disco durante a partida, com pausas numeradas.
+
+## Fase 6
 ### Adicionado
 - Janela (`apps/desktop/main.py`): iniciar/parar, status do emulador e da Annie, comandos enviados, cooperação e dificuldade, erros.
 - IA em linha de execução separada (`src/services/agent_service.py`) e configurações persistentes.

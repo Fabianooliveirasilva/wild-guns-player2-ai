@@ -1,6 +1,6 @@
 # Onde paramos (2026-12-14)
 
-Fases 1 a 4 e 6 feitas; Fase 5 (sobrevivência) parcial; Fase 7 (instalação, documentação final, Windows) não começada.
+Fases 1 a 4 e 6 feitas; Fase 5 (sobrevivência) parcial; Fase 7 em andamento: documentação de instalação e uso feita, **falta validar no Windows** (roteiro no fim de `docs/TESTING.md`).
 
 O jogador fez duas partidas pausando para orientar (implementação e refino) e uma terceira no modo hard.
 

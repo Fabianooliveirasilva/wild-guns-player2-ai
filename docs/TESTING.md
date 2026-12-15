@@ -114,3 +114,16 @@ Os trechos de jogo são diferentes, então as linhas **não são comparáveis**.
 - Rolamento contra o bandido da faca vinha da regra de queda: agora só rola com descida rápida (≥150 px/s); a regra de "pulo de meia altura" foi removida. Nas gravações da fase da faca os alarmes de queda foram de 6-7 para 0.
 - O objeto `0x03` era o bandido da faca (captura de tela), tratado por engano como bomba: a Annie fugia dele com o rolamento. Removidas as regras de bomba no chão e de pegar a bomba. Reprodução de 90 s gravados: 14 rolamentos por esse motivo → 0. ⏳ validação ao vivo.
 - Laço no robô (torre): ✅ confirmado pelo jogador em jogo, em 2026-12-14.
+
+## Fase 7 — roteiro de validação no Windows
+Siga o README e marque o resultado.
+
+| # | Passo | Esperado | Resultado |
+|---|---|---|---|
+| 1 | `py -m pytest` (após `py -m pip install pytest`) | todos os testes passam | |
+| 2 | `py apps\desktop\main.py` sem o RetroArch | janela abre; "Sem resposta do RetroArch" | |
+| 3 | Abrir o Wild Guns | "Wild Guns rodando" | |
+| 4 | **Iniciar a Annie** numa fase de dois jogadores | ela anda, mira e atira | |
+| 5 | Jogar com o Clint ao mesmo tempo | o Player 1 responde normalmente | |
+| 6 | **Parar a Annie** e fechar a janela | nenhum botão do Player 2 fica preso | |
+| 7 | Se algo falhar | anexar `logs\annie.log` | |
