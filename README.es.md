@@ -6,6 +6,15 @@ Una IA juega con Annie (jugador 2) en Wild Guns (SNES), en RetroArch. Tú juegas
 
 Annie dispara, acompaña a su compañero, esquiva, usa el lazo, el culatazo y las bombas, y tiene reglas propias para varios jefes. No es invencible: mira las [limitaciones](#limitaciones).
 
+## Imágenes
+| Fase del pueblo | Subjefe del desierto |
+|---|---|
+| <img src="docs/images/town.png" alt="Fase del pueblo" width="400"> | <img src="docs/images/desert.png" alt="Subjefe del desierto" width="400"> |
+| **Jefe de la ametralladora** | **Robot de la mina** |
+| <img src="docs/images/gun-boss.png" alt="Jefe de la ametralladora" width="400"> | <img src="docs/images/mine-robot.png" alt="Robot de la mina" width="400"> |
+
+Imágenes de Wild Guns, © Natsume. Este proyecto no está afiliado ni respaldado por Natsume.
+
 ## Requisitos
 - RetroArch 1.22 o posterior, con el core **Snes9x**.
 - Python 3.10 o posterior.

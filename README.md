@@ -6,6 +6,15 @@ An AI plays Annie (Player 2) in Wild Guns (SNES) on RetroArch. You play Clint (P
 
 Annie shoots, stays with her partner, dodges, uses the lasso, the gun butt and bombs, and has her own rules for several bosses. She is not invincible: see [limitations](#limitations).
 
+## Screenshots
+| Town stage | Desert sub-boss |
+|---|---|
+| <img src="docs/images/town.png" alt="Town stage" width="400"> | <img src="docs/images/desert.png" alt="Desert sub-boss" width="400"> |
+| **Machine gun boss** | **Mine robot** |
+| <img src="docs/images/gun-boss.png" alt="Machine gun boss" width="400"> | <img src="docs/images/mine-robot.png" alt="Mine robot" width="400"> |
+
+Screenshots from Wild Guns, © Natsume. This project is not affiliated with or endorsed by Natsume.
+
 ## Requirements
 - RetroArch 1.22 or newer, with the **Snes9x** core.
 - Python 3.10 or newer.
