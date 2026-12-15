@@ -3,6 +3,7 @@ name = "wild-guns-player2-ai"
 version = "0.1.0"
 description = "AI-controlled Annie as Player 2 in Wild Guns (SNES) via RetroArch"
 requires-python = ">=3.10"
+license = { text = "MIT" }
 dependencies = []
 
 [project.optional-dependencies]

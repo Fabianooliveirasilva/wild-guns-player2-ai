@@ -3,6 +3,8 @@
 ## [Não lançado] — Fase 7 (em andamento)
 ### Adicionado
 - Instalação, configuração, uso e problemas comuns no README; roteiro de validação no Windows.
+- README em inglês, português e espanhol, com imagens do jogo.
+- Licença MIT.
 
 ## Ajustes por partidas guiadas
 ### Adicionado

@@ -98,3 +98,6 @@ The project documents are written in Portuguese:
 - [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md): current state and open items.
 - [docs/TECHNICAL_RESEARCH.md](docs/TECHNICAL_RESEARCH.md): protocols and memory map.
 - [profiles/wild_guns/memory_map.json](profiles/wild_guns/memory_map.json): addresses and per-enemy rules.
+
+## License
+[MIT](LICENSE): anyone may use, modify and share this project, keeping the copyright notice. It covers the code and documentation, not the game or its screenshots, which belong to Natsume.

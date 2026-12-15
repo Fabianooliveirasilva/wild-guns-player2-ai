@@ -1,6 +1,19 @@
-# Plano de Implementação — Fase 1 (Ambiente e controle do Player 2)
+# Plano de Implementação
 
-Status: **aguardando aprovação**. As fases seguintes serão detalhadas só depois que esta for validada.
+## Situação (2026-12-14)
+| Fase | Entrega | Situação |
+|---|---|---|
+| 1 | Ambiente e controle do Player 2 | Concluída no Linux |
+| 2 | Leitura do estado do jogo pela memória | Concluída |
+| 3 | Agente de combate | Concluída |
+| 4 | Cooperação com o Clint | Concluída |
+| 5 | Sobrevivência | Parcial: várias regras sem confirmação em jogo |
+| 6 | Janela para iniciar, parar e acompanhar | Concluída no Linux |
+| 7 | Instalação, documentação final e Windows | Documentação feita; falta validar no Windows |
+
+As pendências estão em [NEXT_STEPS.md](NEXT_STEPS.md) e os resultados das validações em [TESTING.md](TESTING.md).
+
+## Fase 1 (plano original)
 
 ## Pré-requisitos (feitos pelo usuário ou com autorização)
 1. Instalar o RetroArch (Linux: `flatpak install flathub org.libretro.RetroArch`; Windows: instalador oficial) e o core Snes9x pelo Online Updater.

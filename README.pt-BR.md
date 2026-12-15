@@ -97,3 +97,6 @@ python3 scripts/record.py    # joga gravando a memória, para análise
 - [docs/NEXT_STEPS.md](docs/NEXT_STEPS.md): situação atual e pendências.
 - [docs/TECHNICAL_RESEARCH.md](docs/TECHNICAL_RESEARCH.md): protocolos e mapa de memória.
 - [profiles/wild_guns/memory_map.json](profiles/wild_guns/memory_map.json): endereços e regras por inimigo.
+
+## Licença
+[MIT](LICENSE): qualquer pessoa pode usar, modificar e compartilhar este projeto, mantendo o aviso de direitos autorais. Vale para o código e a documentação, não para o jogo nem suas imagens, que pertencem à Natsume.
