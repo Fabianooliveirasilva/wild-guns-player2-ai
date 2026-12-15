@@ -51,6 +51,13 @@ class StateReader:
         robot = data["robot"]
         self._robot = (int(robot["category"], 16), int(robot["type"], 16))
         self._knife = int(data["knife_category"], 16)
+        self._hand = {k: int(v, 16) for k, v in data["stick_in_hand"].items()}
+        # Only the knife bandit is stored high above where it can be hit.
+        self._melee_reach = tuple(data["melee_reach"])
+        self._aim_heights = {
+            int(kind, 16): tuple(heights)
+            for kind, heights in data["aim_heights"].items()
+        }
         cart = data["cart"]
         self._cart = int(cart["type"], 16)
         self._claw = int(data["claw_type"], 16)
@@ -112,6 +119,9 @@ class StateReader:
                 return {"home": point["home"], "spray": any(True for _ in spray)}
         return {}
 
+    def _annie_state(self, block: bytes) -> int:
+        return block[self._hand["address"] - self._start]
+
     def parse(self, block: bytes) -> GameState:
         annie = self._category_table - 2 + self._slots["annie"] * self._slot_size
         if block[annie - self._start] == self._bonus_annie:
@@ -150,6 +160,8 @@ class StateReader:
                 for kind in self._bomb_types
                 for slot, position in self._of_type(block, kind)
             ),
+            picking_up=self._annie_state(block) == self._hand["picking_up"],
+            throwing=self._annie_state(block) == self._hand["throwing"],
             annie_tied=block[self._tied["address"] - self._start] == self._tied["value"],
         )
 
@@ -204,7 +216,9 @@ class StateReader:
             )
             if active and position is not None:
                 point = self._weak_points.get(kind, {})
-                extra = {
+                extra = {"heights": self._aim_heights[kind]} if (
+                    boss is None and kind in self._aim_heights
+                ) else {
                     "urgent": point.get("urgent", False),
                     "arena": point.get("arena", False),
                     "lasso_height": point.get("lasso_height"),
@@ -279,7 +293,9 @@ class StateReader:
                 counter = int.from_bytes(block[anim : anim + 2], "little")
                 alive = counter not in INACTIVE_COUNTER or category == self._knife
                 robot = (category, kind) in self._robots
-                reach = self._cart_reach if kind == self._cart else None
+                reach = None if category == self._knife else self._melee_reach
+                if kind == self._cart:
+                    reach = self._cart_reach
                 found.append(Projectile(slot, position, alive and not robot, reach))
         return tuple(found)
 

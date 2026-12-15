@@ -34,9 +34,18 @@ ROBOT_LASSO_COOLDOWN = 6.0
 # Dynamite lies ~2 s on the floor and starts exploding after ~1.7 s.
 DYNAMITE_ON_FLOOR = 8  # pixels: this close to her base it has landed
 DYNAMITE_FRESH = 1.1  # seconds after landing in which to go for it
-DYNAMITE_RANGE = 110  # pixels she can cover in that time
+DYNAMITE_RANGE = 130  # pixels she can cover in that time
 DYNAMITE_TOUCH = 20
 DYNAMITE_BLAST = 48
+# Told by the player: press Y; if the stick is still there, press it twice.
+# (start, end) in seconds of each press; SHOOT is released in between.
+PICK_UP = ((0.08, 0.18), (0.5, 0.56), (0.62, 0.68))
+PICK_UP_AGAIN = 0.9
+# With the stick in hand (told by the player): release SHOOT, press it again.
+AIM_STICK_FOR = 0.5  # seconds at most aiming before the throw
+THROW_RELEASE = 0.15
+THROW_PRESS = 0.15
+HOLDING_FOR = 4.0  # seconds: give up if no throw was ever seen
 BOMB_PRESS = 0.3  # a 0.1 s tap was once ignored by the game (recorded)
 BOMB_RETRY = 1.5  # seconds before pressing again if no bomb was spent
 BOMB_AGAIN = 10.0  # seconds before spending another on the same towers
@@ -49,6 +58,7 @@ LASSO_HEIGHT = -36  # thrown at the body; at head height it passed over
 TRY_HEIGHT_FOR = 0.6  # seconds
 GIVE_UP_AFTER = 2.6  # seconds on target with no points: probably not an enemy
 IGNORE_FOR = 4.0
+UNREACHABLE_AFTER = 2.5  # seconds never on target: it is off the screen
 # SHOOT taps, told by the player: 2-3 taps with an enemy beside her give the
 # gun-butt blow (also while shooting); quick taps after a pause throw the
 # lasso, which holds the target for a few seconds (for sub-bosses and robots).
@@ -120,6 +130,7 @@ class CombatAgent:
         self._lassoed: dict[int, float] = {}
         self._score = 0
         self._height = 0  # index in the aim heights; kept while it earns points
+        self._reached_at = float("-inf")  # last time the crosshair got there
         self._on_target_since: float | None = None
         self._ignored: dict[int, float] = {}
         self._last_target_time = float("-inf")
@@ -135,6 +146,9 @@ class CombatAgent:
         self._bomb_start = float("-inf")
         self._bombs_before: int | None = None
         self._landed: dict[int, float] = {}
+        self._kick_start: float | None = None
+        self._picked_at = float("-inf")
+        self._aimed_at: float | None = None
 
     def decide(self, state: GameState, now: float) -> set[Action]:
         if not state.is_valid:
@@ -159,15 +173,16 @@ class CombatAgent:
             retreat = self._go_home(state)
         if retreat is not None:
             return {retreat}  # walking needs SHOOT released
+        throw = self._throw(state, now)
+        if throw is not None:
+            return throw
         kick = self._kick_back(state, now)
         if kick is not None:
             return kick
         if now < self._taps_end:
             return self._tap_buttons(now)
         if self._melee(state, now):
-            phase = (now - self._melee_start) % (2 * TAP * MELEE_TAPS + MELEE_HOLD)
-            released = phase < 2 * TAP * MELEE_TAPS and int(phase / TAP) % 2 == 0
-            return set() if released else {Action.SHOOT}
+            return gun_butt(now - self._melee_start)
         self.target = self._select_target(state, now)
         # Following Clint would walk under a shooter or out of the safe spot.
         shooters = any(e.reach for e in state.enemies) or flying_threat(state)
@@ -181,7 +196,8 @@ class CombatAgent:
                 return {walk}
             if now - self._target_since < self.tuning.reaction:
                 return {Action.SHOOT}  # still "noticing" the new target
-            throwing = not state.bonus and self._lasso_ready(now)
+            # The throw roots her for ~0.9 s; a claw lands in a third of that.
+            throwing = not (state.bonus or state.claws) and self._lasso_ready(now)
             point = self._aim_point(self.target, now)
             if throwing and not self.target.is_boss:
                 height = self.target.lasso_height
@@ -210,6 +226,25 @@ class CombatAgent:
             return {Action.SHOOT}
         point = self._aim_point(self.target, now)
         return {Action.SHOOT} | aim(state.annie.crosshair, point)
+
+    def _throw(self, state: GameState, now: float) -> set[Action] | None:
+        """Buttons while a stick of dynamite is in her hand."""
+        if state.picking_up:
+            self._picked_at = now
+            self._aimed_at = None
+            return set()  # released, ready to press again
+        if state.throwing or now - self._picked_at > HOLDING_FOR:
+            self._picked_at = float("-inf")
+            return None
+        self.target = self._select_target(state, now)
+        point = self.target and self._aim_point(self.target, now)
+        if self._aimed_at is None:
+            moves = aim(state.annie.crosshair, point) if point else set()
+            if moves and now - self._picked_at < AIM_STICK_FOR:
+                return {Action.SHOOT} | moves
+            self._aimed_at = now
+        phase = (now - self._aimed_at) % (THROW_RELEASE + THROW_PRESS)
+        return set() if phase < THROW_RELEASE else {Action.SHOOT}
 
     def _bomb_towers(self, state: GameState, now: float) -> bool:
         """Whether to hold BOMB: the player's advice for the two towers."""
@@ -245,8 +280,13 @@ class CombatAgent:
             return None
         stick = min(near, key=lambda at: abs(at - x))
         if abs(stick - x) > DYNAMITE_TOUCH:
+            self._kick_start = None
             return {Action.RIGHT if stick > x else Action.LEFT}
-        return set() if int(now / TAP) % 2 == 0 else {Action.SHOOT}
+        if self._kick_start is None:
+            self._kick_start = now
+        elapsed = (now - self._kick_start) % PICK_UP_AGAIN
+        pressed = any(start <= elapsed < end for start, end in PICK_UP)
+        return {Action.SHOOT} if pressed else set()
 
     def _go_home(self, state: GameState) -> Action | None:
         if state.home is None:
@@ -429,7 +469,14 @@ class CombatAgent:
             self._on_target_since = None
         elif self._on_target_since is None:
             if not aim(state.annie.crosshair, self._aim_point(current, now)):
-                self._on_target_since = now
+                self._on_target_since = self._reached_at = now
+            elif (
+                not (current.is_boss or current.is_subboss)
+                and now - max(self._target_since, self._reached_at) > UNREACHABLE_AFTER
+            ):
+                self._ignored[current.slot] = now + IGNORE_FOR
+                self.target = None
+                return self._select_target(state, now)
         elif not (current.is_subboss or current.is_head) and now - self._on_target_since > GIVE_UP_AFTER:
             self._ignored[current.slot] = now + IGNORE_FOR
             self.target = None
@@ -494,6 +541,13 @@ class CombatAgent:
         if now - self._last_step >= REPOSITION_EVERY:
             self._last_step = now
         return now - self._last_step < REPOSITION_FOR
+
+
+def gun_butt(elapsed: float) -> set[Action]:
+    """A few SHOOT taps, then hold: many taps in a row throw the lasso."""
+    phase = elapsed % (2 * TAP * MELEE_TAPS + MELEE_HOLD)
+    released = phase < 2 * TAP * MELEE_TAPS and int(phase / TAP) % 2 == 0
+    return set() if released else {Action.SHOOT}
 
 
 def threatens(enemy: Enemy, clint: Position | None) -> bool:

@@ -2,7 +2,7 @@
 
 Fases 1 a 4 e 6 feitas; Fase 5 (sobrevivência) parcial; Fase 7 (instalação, documentação final, Windows) não começada.
 
-O jogador fez uma partida do começo ao último chefe, pausando para orientar. O comportamento de cada fase e chefe foi implementado a partir dessas pausas.
+O jogador fez duas partidas pausando para orientar. Na primeira, o comportamento de cada fase e chefe foi implementado; a segunda serviu para refinar.
 
 ## Como rodar
 ```
@@ -16,7 +16,14 @@ Rode só **um** programa que controla a Annie por vez. Depois de mudar o código
 ## Situação da confirmação em jogo
 A maioria das regras foi testada com testes automáticos e replay das gravações, mas **o jogador não confirmou uma a uma** em jogo. Confirmado: a bomba com X nas duas torres (contador de 3 para 2); laço no robô torre (sessão anterior).
 
-Corrigidos depois de o jogador ver falhar (a versão final não foi reconfirmada): pulo/rolamento contra o fogo, desvio dos tiros do drone marrom, altura da mira nas luzes do trem.
+Visto nas gravações: a dinamite é pega com um toque no Y e, soltando e apertando de novo, arremessada em 0,47 s.
+
+Corrigidos na segunda partida, **sem confirmação posterior em jogo**:
+- coronhada no ar embaixo de drones, mira alta neles e alvo fora da tela;
+- orbes brancas (também machucam paradas no chão);
+- distância do robô alto;
+- garras do último chefe (mergulho previsto pela velocidade; sem laço com elas na tela);
+- passada com faca do chefe voador (pulo cronometrado desde o pouso).
 
 ## Onde ficam os dados de cada inimigo
 `profiles/wild_guns/memory_map.json`:
@@ -30,12 +37,15 @@ Para um inimigo novo: pausar com ele na tela, ler o tipo e a categoria na tabela
 - Intervalo do laço: 6 s (a duração do efeito nunca foi medida).
 - Distâncias mantidas de robôs vermelhos, verdes, torres e drone marrom.
 - Alturas de mira e de laço dos subchefes.
-- Passada com faca do chefe voador: velocidade nunca gravada antes do ajuste.
+- Chefe voador: espera 1,0 s no canto e atravessa a ~360 px/s (três passadas gravadas).
 - V Gun reconhecida por um único episódio gravado (`$7E1FAC` = `0x16`).
 - Preso em laço/rede: só o estado `$7E1104` = `0x1C` é reconhecido.
-- Dinamite devolvida com toques no Y: suposição, não confirmada.
+- Dinamite: alcance de 130 px e prazo de 1,1 s para buscá-la; o segundo toque duplo de reserva talvez seja desnecessário.
 
 ## Problemas conhecidos
+- O laço deixa a Annie parada por ~0,9 s (estado `0x0C`); em outras lutas com ataque rápido ele pode ser fatal.
+- Muitos toques seguidos no Y lançam o laço: perto de um item usar toques isolados ou o ritmo da coronhada (3 e pausa).
+- Inimigos sem altura própria (`aim_heights`) podem receber a mira alta demais, como os drones verdes.
 - Fase bônus: os alvos vermelhos (dão dinheiro) não foram identificados, então não têm prioridade.
 - Bônus da mina: o mineiro com o carrinho não apareceu em gravação.
 - Último chefe aranha: não se detecta quando ele cobre a parte verde; o laço pode ser desperdiçado.
@@ -47,5 +57,7 @@ Para um inimigo novo: pausar com ele na tela, ler o tipo e a categoria na tabela
 
 ## Ferramentas de investigação
 `scripts/record.py [SAIDA] [--seconds N]` grava cada quadro em `logs/sessions/*.pkl.gz` (fora do git). Ao pausar o RetroArch (P), a pausa é numerada e uma captura de tela é salva; para reler uma sessão, usar `load()` do próprio script.
+
+Estados da Annie (`$7E1104`): `0x0C` laço, `0x16` pegando dinamite, `0x18` arremessando, `0x1C` presa.
 
 Golpe recebido: categoria do objeto 1 (`$7E1006`) passa de `0x1E` para `0x1F` (também ocorre no rolamento). Queda: `$7E1104` = `0x10`.

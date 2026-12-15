@@ -8,8 +8,10 @@ from agents.annie.combat import (
     REPOSITION_FOR,
     LASSO_AFTER,
     MELEE_GIVE_UP,
+    MELEE_TAPS,
     SHOOT_HOLD,
     STUCK_AFTER,
+    UNREACHABLE_AFTER,
     TRY_HEIGHT_FOR,
     CombatAgent,
 )
@@ -705,7 +707,8 @@ def test_predicts_where_a_diagonal_claw_will_land():
 
 
 def test_claws_bobbing_up_high_do_not_make_her_roll():
-    pressed = set().union(*claw(CombatAgent(), [FLOOR - 179 + 7 * i for i in range(7)], 160, 150))
+    bob = [FLOOR - 179 + 3 * i for i in range(15)]  # ~90 px/s, as recorded
+    pressed = set().union(*claw(CombatAgent(), bob, 160, 150))
     assert Action.JUMP not in pressed
 
 
@@ -861,3 +864,120 @@ def test_tries_the_bomb_again_soon_if_the_game_did_not_take_it():
     assert agent.decide(both, BOMB_RETRY) == {Action.BOMB}  # count still 3
     spent = towers_state(tower(9, 44), tower(10, 244), bombs=2)
     assert Action.BOMB not in agent.decide(spent, 2 * BOMB_RETRY)
+
+
+def test_gives_up_on_a_target_the_crosshair_cannot_reach():
+    agent = CombatAgent()
+    frame = state([(10, 250, 100), (11, 330, 100)], crosshair=(256, 40))
+    frame = replace(frame, enemies=(frame.enemies[1], frame.enemies[0]))
+    agent.decide(replace(frame, enemies=(frame.enemies[0],)), 0)  # only the far one
+    assert agent.target.slot == 11
+    agent.decide(frame, 0.1)
+    agent.decide(frame, 0.2 + UNREACHABLE_AFTER)
+    assert agent.target.slot == 10
+
+
+def dome():
+    return Enemy(15, Position(128, 40), is_boss=True, is_head=True, arena=True)
+
+
+def test_rolls_back_to_the_open_side_instead_of_into_the_corner():
+    agent = CombatAgent()
+    frames = []
+    for i, y in enumerate(range(FLOOR - 140, FLOOR - 60, 8)):
+        frame = replace(
+            state(annie_x=60, clint_x=150),
+            enemies=(dome(),),
+            bombs=(Projectile(27, Position(80, y)),),  # above her right side
+        )
+        frames.append(agent.decide(frame, i / 30))
+    pressed = set().union(*frames)
+    assert Action.JUMP in pressed and Action.RIGHT in pressed
+    assert Action.LEFT not in pressed
+
+
+def test_gets_away_from_an_orb_lying_on_the_floor():
+    frame = replace(
+        state(annie_x=150, clint_x=60),
+        enemies=(dome(),),
+        bombs=(Projectile(27, Position(170, FLOOR - 11)),),
+    )
+    agent = CombatAgent()
+    pressed = set().union(*[agent.decide(frame, i / 30) for i in range(6)])
+    assert Action.JUMP in pressed and Action.LEFT in pressed
+
+
+def test_kicks_dynamite_with_the_gun_butt_rhythm_not_a_lasso():
+    agent = CombatAgent()
+    frame = replace(state(annie_x=250, clint_x=160), dynamite=stick(260))
+    pressed = [Action.SHOOT in agent.decide(frame, i / 100) for i in range(100)]
+    taps = [b and not a for a, b in zip([True, *pressed], pressed)]
+    # Never more than three taps in any 0.55 s: more throws the lasso.
+    assert max(sum(taps[i : i + 55]) for i in range(45)) <= MELEE_TAPS
+
+
+def test_does_not_flee_from_falling_dynamite():
+    agent = CombatAgent()
+    for i, y in enumerate(range(FLOOR - 200, FLOOR - 40, 16)):
+        falling = Projectile(31, Position(205, y))
+        frame = replace(
+            state(annie_x=200, clint_x=110), bodies=(falling,), dynamite=(falling,)
+        )
+        assert Action.JUMP not in agent.decide(frame, i / 30)
+
+
+def test_presses_y_once_and_then_twice_to_pick_up_dynamite():
+    agent = CombatAgent()
+    frame = replace(state(annie_x=250, clint_x=160), dynamite=stick(260))
+    pressed = [Action.SHOOT in agent.decide(frame, i / 100) for i in range(90)]
+    starts = [i for i in range(1, 90) if pressed[i] and not pressed[i - 1]]
+    assert not pressed[0]  # released first, so the press counts
+    assert len(starts) == 3
+    single, first, second = starts
+    assert first - single >= 30 and second - first <= 12
+
+
+def test_rolls_while_a_diving_claw_is_still_high():
+    # Recorded: from 178 px up to the floor in 0.35 s.
+    ys = [FLOOR - 178 + 8 * i for i in range(5)]
+    pressed = set().union(*claw(CombatAgent(), ys, 185, 150))
+    assert Action.JUMP in pressed and Action.LEFT in pressed
+
+
+def test_never_throws_the_lasso_while_claws_hang_over_her():
+    agent = CombatAgent()
+    core = Enemy(8, Position(128, 72), is_boss=True, is_head=True, lasso_height=0)
+    frame = replace(
+        state(crosshair=(128, 72), annie_x=150),
+        enemies=(core,),
+        claws=(Projectile(11, Position(32, FLOOR - 170)),),
+    )
+    for step in range(80):
+        agent.decide(frame, step / 10)
+    assert agent.lassos == 0
+
+
+def test_releases_y_and_presses_again_to_throw_the_stick():
+    agent = CombatAgent()
+    frame = state([(10, 150, 40)], crosshair=(150, 20))  # already on target
+    agent.decide(replace(frame, picking_up=True), 0)
+    pressed = [Action.SHOOT in agent.decide(frame, 0.02 * i) for i in range(1, 30)]
+    first_release = pressed.index(False)
+    assert True in pressed[first_release:], "pressed again after releasing"
+    # Once the throw starts she goes back to normal shooting.
+    agent.decide(replace(frame, throwing=True), 1.0)
+    assert all(Action.SHOOT in agent.decide(frame, 1.1 + 0.02 * i) for i in range(20))
+
+
+def test_times_the_jump_from_the_moment_he_lands_in_the_corner():
+    # Recorded: he waits 1 s on the floor, then crosses at ~360 px/s.
+    agent = CombatAgent()
+    frame = replace(state(annie_x=195), flyer=Position(40, FLOOR - 6))
+    jumped = None
+    for i in range(150):
+        if Action.JUMP in agent.decide(frame, i / 100):
+            jumped = i / 100
+            assert Action.LEFT in agent.decide(frame, i / 100 + 0.001)
+            break
+    arrival = 1.0 + 155 / 360
+    assert jumped is not None and 0.3 <= arrival - jumped <= 0.55

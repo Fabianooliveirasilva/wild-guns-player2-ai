@@ -52,13 +52,29 @@ HAZARD_STEP = 60  # pixels between reads: they fly faster than bullets
 SWOOP_LOW = 50  # pixels above Annie's base: it has come down
 SWOOP_DX = 200  # he starts from the far side: jump as soon as he sets off
 SWOOP_MIN_MOVE = 10  # pixels travelled in the window
+# Measured in three passes: he lands on a far side, waits 1.0 s, then runs at
+# ~360 px/s. A double jump needs ~0.45 s to be clear of him.
+SWOOP_FLOOR = 15  # pixels above Annie's base: standing on the floor
+SWOOP_FAR = 40
+SWOOP_WAIT = 1.0
+SWOOP_SPEED = 360.0
+SWOOP_RISE = 0.45
 SPRAY_DX = 32  # this close to the middle, jump straight up through the spray
 SPRAY_HOLD = 0.4  # seconds: the shots blink between bursts
 # The claws bob up to ~50 px while idle and home in on a player as they drop.
 CLAW_STARTS = 125  # pixels above her base: below this it is really coming down
 CLAW_MAX_DRIFT = 90  # pixels it can still travel sideways
+# A dive takes only ~0.35 s from the top, far faster than the idle bob
+# (~90 px/s), so its speed gives it away while it is still high.
+CLAW_DIVE_SPEED = 150.0  # pixels/second downwards
+CLAW_WINDOW = 0.1  # seconds
 BOMB_LOW = 150  # pixels above her base; the drone's shots drop in 0.2 s
 ROLL_DISTANCE = 80  # pixels covered by a side roll
+# The white orbs stay on the floor and still hurt (recorded).
+RESTING = 20  # pixels above her base: it is lying on the floor
+RESTING_DX = 30
+EDGE = 24  # pixels from the screen edge that a roll cannot go past
+CLEAR_ENOUGH = 60  # beyond this, more room makes no difference
 BOMB_FALL_HOLD = 0.3  # seconds a fall is remembered between memory updates
 
 # A sweeping flame: the Y+B side roll against its movement (told by the player).
@@ -99,11 +115,12 @@ class Dodger:
         self._gun_timer = 0
         self._sprayed_at = float("-inf")
         self._swoop: list[tuple[float, int]] = []
+        self._landed_at: tuple[float, int] | None = None  # (time, x) of the flyer
         self._flame: list[tuple[float, float]] = []  # recent (time, centre x)
         self.flame_still = False  # a flame is resting on the floor
         self.bombs_falling = False
         self._bomb_y: dict[int, int] = {}
-        self._claws: dict[int, Position] = {}
+        self._claws: dict[int, list[tuple[float, Position]]] = {}
         self._fell_at = float("-inf")
         self._gun_x: int | None = None
         self._gun_heading = 0
@@ -230,7 +247,13 @@ class Dodger:
         if falling:
             self._fell_at = now
         self._bomb_y = heights
-        for bomb in falling:
+        lying = [
+            b
+            for b in state.bombs
+            if 0 <= annie.y - b.position.y <= RESTING
+            and abs(b.position.x - annie.x) <= RESTING_DX
+        ]
+        for bomb in falling + lying:
             x, height = bomb.position.x, annie.y - bomb.position.y
             if abs(x - annie.x) <= BOMB_DX and height <= BOMB_LOW:
                 self._escape_bomb(state, x, now)
@@ -251,7 +274,9 @@ class Dodger:
         annie, flyer = state.annie.body, state.flyer
         if flyer is None or annie.y - flyer.y > SWOOP_LOW:
             self._swoop = []
+            self._landed_at = None
             return
+        self._time_swoop(annie, flyer, now)
         recent = [s for s in self._swoop if now - s[0] <= FLAME_WINDOW]
         self._swoop = recent + [(now, flyer.x)]
         moved = flyer.x - self._swoop[0][1]
@@ -262,41 +287,77 @@ class Dodger:
             away = Action.LEFT if heading > 0 else Action.RIGHT
             self._start_jump(away, annie.x, now)
 
+    def _time_swoop(self, annie: Position, flyer: Position, now: float) -> None:
+        """Jump on the clock: by the time he is seen moving it is late."""
+        gap = annie.x - flyer.x
+        if annie.y - flyer.y > SWOOP_FLOOR or abs(gap) < SWOOP_FAR:
+            self._landed_at = None
+            return
+        if self._landed_at is None or abs(flyer.x - self._landed_at[1]) > 6:
+            self._landed_at = (now, flyer.x)
+            return
+        due = SWOOP_WAIT + abs(gap) / SWOOP_SPEED - SWOOP_RISE
+        rested = now - self._jump_start >= GUN_JUMP_FOR + GUN_JUMP_REST
+        if now - self._landed_at[0] >= due and rested:
+            self._start_jump(Action.LEFT if gap > 0 else Action.RIGHT, annie.x, now)
+
     def _watch_claws(self, state: GameState, now: float) -> None:
-        """Roll away from where a dropping claw is going to hit."""
+        """Roll away from where a diving claw is going to hit."""
         annie = state.annie.body
-        before = self._claws
-        self._claws = {c.slot: c.position for c in state.claws}
+        tracks = {}
         for claw in state.claws:
-            here, was = claw.position, before.get(claw.slot)
-            high = annie.y - here.y > CLAW_STARTS
-            if was is None or here.y <= was.y or high:
+            recent = [
+                s for s in self._claws.get(claw.slot, []) if now - s[0] <= CLAW_WINDOW
+            ]
+            tracks[claw.slot] = recent + [(now, claw.position)]
+        self._claws = tracks
+        for track in tracks.values():
+            (then, was), (_, here) = track[0], track[-1]
+            fallen = here.y - was.y
+            if fallen <= 0:
                 continue
-            drift = (here.x - was.x) * (annie.y - here.y) / (here.y - was.y)
+            diving = now - then >= 0.05 and fallen / (now - then) >= CLAW_DIVE_SPEED
+            if not diving and annie.y - here.y > CLAW_STARTS:
+                continue
+            drift = (here.x - was.x) * (annie.y - here.y) / fallen
             landing = here.x + max(-CLAW_MAX_DRIFT, min(drift, CLAW_MAX_DRIFT))
             if abs(landing - annie.x) <= BOMB_DX and now - self._start >= ROLL_FOR:
                 self._begin((0.0, landing, BULLET), annie, now)
                 return
 
     def _escape_bomb(self, state: GameState, x: int, now: float) -> None:
-        """Side roll away, or a double jump to the open side from a corner."""
+        """Roll to the roomier side; a double jump from the gun boss's corners."""
         rolling = now - self._start < ROLL_FOR
         if rolling or now - self._jump_start < GUN_JUMP_FOR + GUN_JUMP_REST:
             return
         annie = state.annie.body
         open_side = self.open_side(state)
-        if open_side:
+        if open_side and state.gun is not None:
             self._start_jump(open_side, annie.x, now)
             return
-        away = -1 if x >= annie.x else 1
-        landing = [annie.x + side * ROLL_DISTANCE for side in (away, -away)]
-        taken = [
-            any(abs(b.position.x - spot) <= BOMB_DX for b in state.bombs)
-            for spot in landing
-        ]
-        if taken[0] and not taken[1]:  # something else is coming down there
-            away = -away
-        self._begin((0.0, annie.x - away, BULLET), annie, now)
+        self._direction = self._roomier_side(state, x)
+        self._duration = ROLL_FOR
+        self._start = self._moved_at = now
+        self._moved_x = annie.x
+        self.escapes += 1
+
+    def _roomier_side(self, state: GameState, threat_x: int) -> Action:
+        """Where a roll ends farthest from everything coming down."""
+        annie = state.annie.body
+        arena = state.gun is not None or any(e.arena for e in state.enemies)
+
+        def room(direction: Action) -> int:
+            side = 1 if direction == Action.RIGHT else -1
+            spot = annie.x + side * ROLL_DISTANCE
+            if arena:
+                spot = max(EDGE, min(spot, ARENA_WIDTH - EDGE))
+            elif self._near_wall(direction, annie.x):
+                spot = annie.x
+            gaps = [abs(b.position.x - spot) for b in state.bombs]
+            return min([CLEAR_ENOUGH, *gaps])
+
+        away = Action.LEFT if threat_x >= annie.x else Action.RIGHT
+        return max((away, OPPOSITE[away]), key=room)  # a tie keeps "away"
 
     def open_side(self, state: GameState) -> Action | None:
         """Where to jump to leave a corner; None when not in one."""
@@ -371,7 +432,10 @@ class Dodger:
             arrival = predict(tracks[bullet.slot], annie, now, CHEST_HEIGHT)
             if arrival:
                 found.append((*arrival, BULLET))
+        thrown_back = {d.slot for d in state.dynamite}  # she goes to get these
         for body in state.bodies:  # enemies falling onto her
+            if body.slot in thrown_back:
+                continue
             tracks[body.slot] = self._track(body, now)
             arrival = predict(
                 tracks[body.slot], annie, now, HEAD_HEIGHT, FALL_DX, MIN_FALL_VY

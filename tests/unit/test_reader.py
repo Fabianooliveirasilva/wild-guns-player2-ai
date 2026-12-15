@@ -468,3 +468,34 @@ def test_side_towers_are_worth_a_bomb_and_kept_at_a_distance():
     add_object(block, 10, 244, 159, 0x24, 0x22, counter=21)
     towers = StateReader(FakeNci(bytes(block))).read().enemies
     assert [(t.bomb_pair, t.reach, t.urgent) for t in towers] == [(True, 44, False)] * 2
+
+
+def test_only_a_knife_bandit_can_be_gun_butted_high_above():
+    block = bytearray(make_block(FRAME))
+    add_object(block, 11, 200, 104, 0x04, 0xAC, counter=1)  # drone overhead
+    add_object(block, 12, 200, 104, 0x03, 0x00, counter=1)  # knife bandit
+    drone, knife = StateReader(FakeNci(bytes(block))).read().bodies
+    assert knife.reach is None  # the long reach measured for the bandit
+    assert drone.reach[1] < 180 - 104
+
+
+def test_drones_have_their_own_aim_height():
+    block = bytearray(make_block(FRAME))
+    add_object(block, 8, 103, 39, 0x04, 0xAC, counter=1)
+    (drone,) = StateReader(FakeNci(bytes(block))).read().enemies
+    assert drone.heights[0] == -6 and not drone.is_subboss
+
+
+def test_tall_robot_must_be_kept_at_a_distance():
+    block = bytearray(make_block(FRAME))
+    add_object(block, 8, 126, 156, 0x24, 0x86, counter=1)
+    (robot,) = StateReader(FakeNci(bytes(block))).read().enemies
+    assert robot.reach == 64
+
+
+def test_reports_picking_up_and_throwing_a_stick():
+    for value, picking, throwing in ((0x16, True, False), (0x18, False, True)):
+        block = bytearray(make_block(FRAME))
+        block[0x1104 - START] = value
+        state = StateReader(FakeNci(bytes(block))).read()
+        assert (state.picking_up, state.throwing) == (picking, throwing)

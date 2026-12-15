@@ -78,6 +78,8 @@ class GameState:
     items: tuple[Projectile, ...] = ()  # money bags and flying weapons
     gun: Gun | None = None
     annie_tied: bool = False  # caught by a rope or net
+    picking_up: bool = False  # taking a stick of dynamite
+    throwing: bool = False
     flames: tuple[Position, ...] = ()  # segments of a sweeping flame
     bombs: tuple[Projectile, ...] = ()  # hovering or falling
     dynamite: tuple[Projectile, ...] = ()  # can be thrown back once on the floor
